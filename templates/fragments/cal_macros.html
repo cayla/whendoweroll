@@ -1,0 +1,58 @@
+{# Shared calendar grid pieces. #}
+{% macro weekday_header() -%}
+  {% for name in WEEKDAY_SHORT %}<div class="cal-weekday">{{ name }}</div>{% endfor %}
+{%- endmacro %}
+
+{% macro day_classes(d) -%}
+  cal-day{% if d.is_past %} is-past{% endif %}{% if d.is_today %} is-today{% endif %}{% if d.day.day == 1 %} is-month-start{% endif %}
+{%- endmacro %}
+
+{% macro session_classes(c) -%}
+  {% if c.session %} sess-{{ c.session.status }}{% if c.conflict %} is-conflict{% endif %}{% endif %}
+{%- endmacro %}
+
+{% macro session_mark(c) -%}
+  {% if c.session %}<span class="cal-slot-mark" aria-hidden="true">{{ '●' if c.session.status == 'locked' else '○' }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro paging_nav(page, base) -%}
+<div class="cal-nav">
+  <p class="text-sm font-medium text-ink m-0">
+    {{ page.start | day_label }} – {{ page.end | day_label }}
+  </p>
+  <div class="flex items-center gap-2">
+    {% if page.prev %}
+    <a class="btn-secondary text-xs" href="{{ base }}?start={{ page.prev.isoformat() }}">&larr; Earlier</a>
+    {% endif %}
+    {% if not page.is_current %}
+    <a class="btn-secondary text-xs" href="{{ base }}">This week</a>
+    {% endif %}
+    <a class="btn-secondary text-xs" href="{{ base }}?start={{ page.next.isoformat() }}">Later &rarr;</a>
+  </div>
+</div>
+{%- endmacro %}
+
+{% macro tz_notice(campaign) -%}
+<p class="notice mt-4 hidden" data-tz-notice data-campaign-tz="{{ campaign.timezone }}">
+  Heads up: this campaign runs on <strong>{{ campaign.timezone | pretty_tz }}</strong> time and you look to be in
+  <strong data-tz-viewer></strong>. Days and times of day below are in campaign time.
+</p>
+{%- endmacro %}
+
+{% macro tz_override(campaign, viewer_tz, timezone_options, next_url) -%}
+<details class="mt-10 text-sm text-muted">
+  <summary class="cursor-pointer">Your timezone{% if viewer_tz %}: {{ viewer_tz | pretty_tz }}{% endif %} &middot; campaign: {{ campaign.timezone | pretty_tz }}</summary>
+  <form method="post" action="/viewer-timezone" class="mt-3 flex flex-wrap items-end gap-2 max-w-md">
+    <input type="hidden" name="next" value="{{ next_url }}">
+    <label class="flex-1 min-w-[14rem]">
+      <span class="block text-xs">If your browser guessed wrong, pick your timezone</span>
+      <select name="timezone" class="form-field">
+        {% for value, label in timezone_options %}
+        <option value="{{ value }}" {% if value == (viewer_tz or campaign.timezone) %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="btn px-4 py-2.5">Save</button>
+  </form>
+</details>
+{%- endmacro %}

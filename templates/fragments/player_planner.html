@@ -1,0 +1,116 @@
+{% from "fragments/cal_macros.html" import weekday_header, day_classes, session_classes, session_mark, paging_nav %}
+<div id="planner" class="space-y-8">
+  {% if not player.first_saved_at %}
+  <div class="notice notice-brand flex flex-wrap items-center justify-between gap-3">
+    <span>The DM sees you as <strong>not responded</strong> until you block something.</span>
+    <form method="post" action="{{ base }}/done" hx-post="{{ base }}/done" hx-target="#planner" hx-swap="outerHTML">
+      <input type="hidden" name="start" value="{{ page.start.isoformat() }}">
+      <button type="submit" class="btn-secondary text-xs">I'm free whenever</button>
+    </form>
+  </div>
+  {% endif %}
+
+  <section aria-labelledby="rules-heading">
+    <h2 id="rules-heading" class="heading text-lg text-ink">Never works for me</h2>
+
+    {% if rules %}
+    <ul class="mt-3 flex flex-wrap gap-2" aria-label="Your standing rules">
+      {% for rule_id, label in rules %}
+      <li class="rule-chip">
+        <span>{{ label }}</span>
+        <form method="post" action="{{ base }}/rules/{{ rule_id }}/delete"
+              hx-post="{{ base }}/rules/{{ rule_id }}/delete" hx-target="#planner" hx-swap="outerHTML">
+          <input type="hidden" name="start" value="{{ page.start.isoformat() }}">
+          <button type="submit" aria-label="Cancel rule: {{ label }}" title="Cancel this rule">&times;</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="mt-2 text-sm text-muted">No standing rules yet. Quick picks:</p>
+    {% endif %}
+
+    <div class="mt-3 flex flex-wrap gap-2">
+      {% for key, label in presets %}
+      <form method="post" action="{{ base }}/rules" hx-post="{{ base }}/rules" hx-target="#planner" hx-swap="outerHTML">
+        <input type="hidden" name="preset" value="{{ key }}">
+        <input type="hidden" name="start" value="{{ page.start.isoformat() }}">
+        <button type="submit" class="btn-secondary text-xs">+ {{ label }}</button>
+      </form>
+      {% endfor %}
+    </div>
+
+    <details class="mt-4 rounded-md border border-line bg-surface p-4">
+      <summary class="cursor-pointer text-sm font-medium text-ink">Build your own rule</summary>
+      <form method="post" action="{{ base }}/rules" hx-post="{{ base }}/rules" hx-target="#planner" hx-swap="outerHTML"
+            class="mt-4 space-y-4">
+        <input type="hidden" name="start" value="{{ page.start.isoformat() }}">
+        <fieldset>
+          <legend class="text-xs font-medium text-muted">Days <span class="font-normal">(none = any day)</span></legend>
+          <div class="mt-1.5 flex flex-wrap gap-1.5">
+            {% for name in WEEKDAY_SHORT %}
+            <label class="choice-chip"><input type="checkbox" name="weekdays" value="{{ loop.index0 }}"><span>{{ name }}</span></label>
+            {% endfor %}
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend class="text-xs font-medium text-muted">Week of the month <span class="font-normal">(rows of a Sun–Sat calendar; none = every week)</span></legend>
+          <div class="mt-1.5 flex flex-wrap gap-1.5">
+            {% for w in range(1, 7) %}
+            <label class="choice-chip"><input type="checkbox" name="weeks" value="{{ w }}"><span>{{ ordinal(w) }}</span></label>
+            {% endfor %}
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend class="text-xs font-medium text-muted">Time of day <span class="font-normal">(none = all day)</span></legend>
+          <div class="mt-1.5 flex flex-wrap gap-1.5">
+            {% for s in TIME_SLOTS %}
+            <label class="choice-chip"><input type="checkbox" name="slots" value="{{ s.value }}"><span>{{ SLOT_LABEL[s] }}</span></label>
+            {% endfor %}
+          </div>
+        </fieldset>
+        <button type="submit" class="btn px-4 py-2">Add rule</button>
+      </form>
+    </details>
+  </section>
+
+  <section aria-labelledby="grid-heading" class="space-y-3">
+    <div>
+      <h2 id="grid-heading" class="heading text-lg text-ink">Fine-tune</h2>
+      <p class="text-sm text-muted mt-1">
+        Tap a time to flip it. Each day runs morning, afternoon, evening, late, top to bottom.
+      </p>
+    </div>
+    {{ paging_nav(page, base) }}
+    <div class="cal-legend" aria-hidden="true">
+      <span><span class="cal-slot s-free"></span>Free</span>
+      <span><span class="cal-slot s-rule"></span>Blocked by a rule</span>
+      <span><span class="cal-slot s-blocked"></span>Blocked this once</span>
+      <span><span class="cal-slot s-exception"></span>Open despite a rule</span>
+      <span><span class="cal-slot sess-tentative"></span>Tentative session</span>
+      <span><span class="cal-slot sess-locked"></span>Locked session</span>
+    </div>
+    <form method="post" action="{{ base }}/cell" hx-post="{{ base }}/cell" hx-target="#planner" hx-swap="outerHTML">
+      <input type="hidden" name="start" value="{{ page.start.isoformat() }}">
+      <div class="cal">
+        {{ weekday_header() }}
+        {% for week in weeks %}
+          {% for d in week %}
+          <div class="{{ day_classes(d) }}">
+            <span class="cal-date">{{ d.label }}</span>
+            {% for c in d.slots %}
+            {% set blocked = c.state in ('rule', 'blocked') %}
+            <button type="submit" name="cell" value="{{ c.day.isoformat() }}|{{ c.slot.value }}"
+                    class="cal-slot s-{{ c.state }}{{ session_classes(c) }}"
+                    aria-label="{{ c.day | day_label }} {{ SLOT_LABEL[c.slot] }}: {{ 'blocked' if blocked else 'free' }}{% if c.session %}, {{ c.session.status }} session{% endif %}{% if c.conflict %} you have blocked{% endif %}"
+                    {% if d.is_past %}disabled{% endif %}>
+              <span class="cal-slot-label">{{ SLOT_SHORT[c.slot] }}</span>{{ session_mark(c) }}
+            </button>
+            {% endfor %}
+          </div>
+          {% endfor %}
+        {% endfor %}
+      </div>
+    </form>
+  </section>
+</div>

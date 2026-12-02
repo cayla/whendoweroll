@@ -800,292 +800,6 @@ select.form-field::-ms-expand,
   }
 }
 
-/* Viewer timezone and calendar subscription modals (top-aligned native <dialog>) */
-.viewer-tz-dialog,
-.gcal-consensus-dialog {
-  position: fixed;
-  top: max(1rem, env(safe-area-inset-top, 0px));
-  margin: 0;
-  left: 50%;
-  right: auto;
-  transform: translateX(-50%);
-  max-height: min(calc(100vh - 2rem), 90vh);
-  overflow-y: auto;
-
-  &::backdrop {
-    background: var(--color-backdrop);
-  }
-}
-
-.viewer-tz-dialog select.form-field {
-  width: auto;
-  max-width: 100%;
-}
-
-/* Created campaign page: confirmation toast above copy button */
-.created-copy-toast {
-  opacity: 0;
-  visibility: hidden;
-  transform: translate(-50%, 6px);
-  transition:
-    opacity 0.18s ease,
-    transform 0.18s ease,
-    visibility 0.18s ease;
-}
-
-.created-copy-toast.is-visible {
-  opacity: 1;
-  visibility: visible;
-  transform: translate(-50%, 0);
-}
-
-/* Admin + player + public pages: smooth scroll (public has no sticky sub-nav) */
-html:has(.admin-page),
-html:has(.player-page),
-html:has(.public-page) {
-  scroll-behavior: smooth;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html:has(.admin-page),
-  html:has(.player-page),
-  html:has(.public-page) {
-    scroll-behavior: auto;
-  }
-}
-
-.admin-page .admin-subnav,
-.player-page .player-subnav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-  position: sticky;
-  /* Below global sticky header (~py-5 + logo line) */
-  top: 4.75rem;
-  z-index: 9;
-  margin: 0 -1rem 1.5rem;
-  padding: 0.5rem 1rem;
-  border-bottom: 1px solid var(--color-line);
-  background: color-mix(in srgb, var(--color-canvas) 92%, transparent);
-  backdrop-filter: blur(8px);
-}
-
-.admin-page .admin-subnav a,
-.player-page .player-subnav a {
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: var(--color-brand-fg);
-  text-decoration: none;
-  border-radius: 0.25rem;
-  padding: 0.125rem 0;
-}
-
-.admin-page .admin-subnav a:hover,
-.player-page .player-subnav a:hover {
-  text-decoration: underline;
-  color: var(--color-brand-fg-hover);
-}
-
-.admin-page .admin-subnav a:focus-visible,
-.player-page .player-subnav a:focus-visible {
-  outline: 2px solid var(--color-ring);
-  outline-offset: 2px;
-}
-
-.admin-page .admin-anchor-target,
-.player-page .player-anchor-target {
-  /* Site header + sticky sub-nav + breathing room */
-  scroll-margin-top: 8.75rem;
-}
-
-/* Public campaign: hero definition list (Tempo / Players / Roster) */
-.public-meta-dl {
-  margin: 0;
-}
-
-.public-meta-dl dt {
-  margin-top: 0.75rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--color-muted);
-}
-
-.public-meta-dl dt:first-child {
-  margin-top: 0;
-}
-
-.public-meta-dl dd {
-  margin: 0.125rem 0 0;
-  font-size: 0.875rem;
-  line-height: 1.5;
-  color: var(--color-ink);
-}
-
-/* Long tempo copy: relaxed line-height for scanning */
-.public-meta-dl dd.public-meta-dd-tempo {
-  line-height: 1.6;
-}
-
-/* Player exceptions: sticky title row stays inside #player-recurring-exceptions. */
-.player-exceptions-root {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.player-exceptions-sticky-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  position: sticky;
-  top: calc(4.75rem + var(--player-subnav-h, 2.75rem));
-  z-index: 8;
-  margin: 0;
-  padding: 0.75rem 1rem;
-  border-radius: 0.375rem;
-  border: 1px solid color-mix(in srgb, rgb(245 158 11) 42%, var(--color-line));
-  background: color-mix(in srgb, rgb(245 158 11) 18%, var(--color-surface));
-}
-
-.player-exceptions-intro {
-  margin-top: 0.75rem;
-}
-
-#player-exceptions-table {
-  margin-top: 0.75rem;
-}
-
-html.dark .player-exceptions-sticky-head {
-  background: color-mix(in srgb, rgb(245 158 11) 11%, var(--color-surface));
-  border-bottom-color: color-mix(in srgb, rgb(245 158 11) 32%, var(--color-line));
-}
-
-.player-exceptions-sticky-head .heading {
-  color: rgb(120 53 15);
-}
-
-html.dark .player-exceptions-sticky-head .heading {
-  color: rgb(253 230 138);
-}
-
-.player-bulk-dropdown-menu {
-  position: absolute;
-  top: calc(100% + 0.25rem);
-  right: 0;
-  left: auto;
-  width: 20rem;
-  max-width: calc(100vw - 2rem);
-  min-width: 0;
-  overflow-x: clip;
-  transform-origin: top right;
-  background-color: var(--color-elevated);
-  box-shadow: 0 10px 25px -5px rgb(0 0 0 / 0.2), 0 8px 10px -6px rgb(0 0 0 / 0.12);
-}
-
-/* Native date inputs ignore width unless the field and its parents can shrink. */
-.player-bulk-dropdown-menu fieldset,
-.player-bulk-dropdown-menu form,
-.player-bulk-dropdown-menu form > div {
-  min-width: 0;
-}
-
-.player-bulk-dropdown-menu input[type="date"].form-field {
-  display: block;
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  padding-left: 0.625rem;
-  padding-right: 0.625rem;
-}
-
-.player-bulk-dropdown-menu input[type="date"]::-webkit-date-and-time-value {
-  min-width: 0;
-  text-align: left;
-}
-
-.player-bulk-dropdown-menu input[type="date"]::-webkit-calendar-picker-indicator {
-  margin-left: 0;
-}
-
-@media (max-width: 639px) {
-  .player-exceptions-sticky-head {
-    flex-wrap: wrap;
-  }
-
-  .player-bulk-dropdown {
-    position: static;
-    flex: 1 1 100%;
-    display: flex;
-    justify-content: flex-end;
-  }
-
-  .player-bulk-dropdown-menu {
-    left: 0;
-    right: 0;
-    width: auto;
-    max-width: none;
-    transform-origin: top center;
-  }
-}
-
-html.dark .player-bulk-dropdown-menu {
-  box-shadow: 0 10px 25px -5px rgb(0 0 0 / 0.45), 0 8px 10px -6px rgb(0 0 0 / 0.35);
-}
-
-.player-bulk-dropdown.is-open .player-bulk-dropdown-chevron {
-  transform: rotate(180deg);
-}
-
-.player-bulk-dropdown-chevron {
-  transition: transform 0.15s ease;
-}
-
-/* Player tables: vertical-align middle (align-middle can miss on cells in some layouts). */
-.player-exceptions-table button[type="submit"] {
-  padding-top: 0.25rem;
-  padding-bottom: 0.25rem;
-  line-height: 1.25;
-}
-
-.player-avail-table th,
-.player-avail-table td,
-.player-exceptions-table th,
-.player-exceptions-table td,
-.public-windows-table th,
-.public-windows-table td {
-  vertical-align: middle;
-}
-
-/* Upcoming windows rows: echo consensus cards (full = green + solid stripe, one out = amber + dotted). */
-.public-windows-table tbody tr.public-window-row-full {
-  background: color-mix(in srgb, rgb(16 185 129) 9%, var(--color-surface));
-}
-html.dark .public-windows-table tbody tr.public-window-row-full {
-  background: color-mix(in srgb, rgb(52 211 153) 11%, var(--color-surface));
-}
-.public-windows-table tbody tr.public-window-row-full td:first-child {
-  border-left: 4px solid rgb(16 185 129);
-}
-html.dark .public-windows-table tbody tr.public-window-row-full td:first-child {
-  border-left-color: rgb(52 211 153);
-}
-.public-windows-table tbody tr.public-window-row-near {
-  background: color-mix(in srgb, rgb(245 158 11) 10%, var(--color-surface));
-}
-html.dark .public-windows-table tbody tr.public-window-row-near {
-  background: color-mix(in srgb, rgb(251 191 36) 9%, var(--color-surface));
-}
-.public-windows-table tbody tr.public-window-row-near td:first-child {
-  border-left: 4px dotted rgb(217 119 6);
-}
-html.dark .public-windows-table tbody tr.public-window-row-near td:first-child {
-  border-left-color: rgb(251 191 36);
-}
-
 /* Shared admin confirmation modal (<dialog>) */
 .admin-confirm-dialog {
   border: none;
@@ -1104,4 +818,386 @@ html.dark .public-windows-table tbody tr.public-window-row-near td:first-child {
 
 .admin-confirm-dialog::backdrop {
   background: rgb(0 0 0 / 0.45);
+}
+
+/* --- Calendar grid (player + DM) ------------------------------------------ */
+:root {
+  --cal-free: color-mix(in srgb, var(--color-brand) 16%, var(--color-surface));
+  --cal-free-ink: var(--color-brand-fg);
+  --cal-blocked: #3f3a34;
+  --cal-blocked-ink: #f3f0ea;
+  --cal-rule-a: color-mix(in srgb, var(--color-muted) 26%, var(--color-surface));
+  --cal-rule-b: color-mix(in srgb, var(--color-muted) 12%, var(--color-surface));
+  --cal-h0: color-mix(in srgb, #b42318 20%, var(--color-surface));
+  --cal-h1: color-mix(in srgb, #b54708 18%, var(--color-surface));
+  --cal-h2: color-mix(in srgb, var(--color-brand) 16%, var(--color-surface));
+  --cal-h3: color-mix(in srgb, var(--color-brand) 38%, var(--color-surface));
+  --cal-h4: var(--color-btn-primary);
+  --cal-tentative: #b54708;
+  --cal-locked: var(--color-ink);
+  --cal-conflict: #b42318;
+}
+
+html.dark {
+  --cal-blocked: #d8d2c6;
+  --cal-blocked-ink: #12151a;
+  --cal-h0: color-mix(in srgb, #f97066 26%, var(--color-surface));
+  --cal-h1: color-mix(in srgb, #fdb022 20%, var(--color-surface));
+  --cal-tentative: #fdb022;
+  --cal-conflict: #f97066;
+}
+
+.cal-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.cal {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+
+.cal-weekday {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-muted);
+  text-align: center;
+  padding-bottom: 0.125rem;
+}
+
+.cal-day {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 3px;
+  border: 1px solid var(--color-line);
+  border-radius: 0.375rem;
+  background: var(--color-surface);
+
+  &.is-today {
+    border-color: var(--color-brand);
+    box-shadow: 0 0 0 1px var(--color-brand);
+  }
+
+  &.is-past {
+    opacity: 0.4;
+  }
+
+  &.is-month-start .cal-date {
+    color: var(--color-brand-fg);
+  }
+}
+
+.cal-date {
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1rem;
+  padding: 0 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cal-slot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 1.375rem;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 3px;
+  font: inherit;
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 1;
+  text-align: left;
+  cursor: pointer;
+  color: var(--color-ink);
+  background: var(--color-elevated);
+  transition: background-color 160ms ease, color 160ms ease, transform 120ms ease;
+
+  &:hover:not(:disabled) {
+    transform: scale(1.04);
+  }
+
+  &:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 1px;
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+
+  .cal-slot-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .cal-slot-mark {
+    font-size: 0.5625rem;
+    flex-shrink: 0;
+  }
+}
+
+@media (min-width: 640px) {
+  .cal {
+    gap: 0.375rem;
+  }
+
+  .cal-slot {
+    min-height: 1.5rem;
+    font-size: 0.6875rem;
+  }
+}
+
+/* Player states */
+.cal-slot.s-free {
+  background: var(--cal-free);
+  color: var(--cal-free-ink);
+}
+
+.cal-slot.s-rule {
+  background: repeating-linear-gradient(135deg, var(--cal-rule-a) 0 4px, var(--cal-rule-b) 4px 8px);
+  color: var(--color-muted);
+  text-decoration: line-through;
+}
+
+.cal-slot.s-blocked {
+  background: var(--cal-blocked);
+  color: var(--cal-blocked-ink);
+  text-decoration: line-through;
+}
+
+.cal-slot.s-exception {
+  background: var(--cal-free);
+  color: var(--cal-free-ink);
+  outline: 1px dashed var(--color-brand);
+  outline-offset: -1px;
+}
+
+/* DM heat levels */
+.cal-slot.h-none { background: var(--color-elevated); color: var(--color-subtle); }
+.cal-slot.h0 { background: var(--cal-h0); }
+.cal-slot.h1 { background: var(--cal-h1); }
+.cal-slot.h2 { background: var(--cal-h2); }
+.cal-slot.h3 { background: var(--cal-h3); }
+.cal-slot.h4 { background: var(--cal-h4); color: var(--color-on-btn-primary); }
+
+/* Sessions on the grid (both views) */
+.cal-slot.sess-tentative {
+  outline: 2px dashed var(--cal-tentative);
+  outline-offset: -2px;
+}
+
+.cal-slot.sess-locked {
+  outline: 2px solid var(--cal-locked);
+  outline-offset: -2px;
+}
+
+.cal-slot.is-conflict {
+  outline-color: var(--cal-conflict);
+}
+
+.cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 1rem;
+  font-size: 0.75rem;
+  color: var(--color-muted);
+
+  .cal-slot {
+    display: inline-flex;
+    width: 2.25rem;
+    min-height: 1rem;
+    cursor: default;
+    vertical-align: middle;
+    margin-right: 0.25rem;
+  }
+
+  .cal-slot:hover {
+    transform: none;
+  }
+}
+
+/* Planner swap: fade in the refreshed grid */
+#planner.htmx-added,
+#planner.htmx-settling .cal {
+  opacity: 0.6;
+}
+
+#planner .cal {
+  transition: opacity 180ms ease;
+}
+
+/* Rule chips */
+.rule-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.375rem;
+  background: var(--color-elevated);
+  padding: 0.25rem 0.25rem 0.25rem 0.625rem;
+  font-size: 0.8125rem;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 0.25rem;
+    border: 0;
+    background: transparent;
+    color: var(--color-muted);
+    cursor: pointer;
+    font-size: 1rem;
+    line-height: 1;
+
+    &:hover {
+      background: var(--color-line);
+      color: var(--color-ink);
+    }
+  }
+}
+
+.choice-chip {
+  position: relative;
+  display: inline-flex;
+
+  input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    min-width: 2.5rem;
+    justify-content: center;
+    padding: 0.3125rem 0.625rem;
+    border: 1px solid var(--color-line);
+    border-radius: 0.375rem;
+    font-size: 0.8125rem;
+    background: var(--color-surface);
+    cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease;
+  }
+
+  input:checked + span {
+    background: var(--color-btn-primary);
+    border-color: var(--color-btn-primary);
+    color: var(--color-on-btn-primary);
+  }
+
+  input:focus-visible + span {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+}
+
+/* Status badges */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 0.25rem;
+  padding: 0.0625rem 0.375rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  border: 1px solid currentColor;
+}
+
+.badge-locked { color: var(--color-brand-fg); }
+.badge-tentative { color: var(--cal-tentative); border-style: dashed; }
+.badge-warn { color: var(--cal-conflict); }
+.badge-muted { color: var(--color-muted); }
+
+.notice {
+  border-left: 3px solid var(--cal-tentative);
+  background: color-mix(in srgb, var(--cal-tentative) 8%, var(--color-surface));
+  padding: 0.625rem 0.875rem;
+  border-radius: 0.25rem;
+  font-size: 0.875rem;
+}
+
+.notice-brand {
+  border-left-color: var(--color-brand);
+  background: color-mix(in srgb, var(--color-brand) 8%, var(--color-surface));
+}
+
+/* DM cell dialog */
+.cell-dialog {
+  border: none;
+  padding: 0;
+  width: min(100vw - 2rem, 30rem);
+  max-height: min(88vh, 44rem);
+  overflow-y: auto;
+  background: transparent;
+  margin: 0;
+  position: fixed;
+  top: 4.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+
+  &[open] {
+    animation: cell-dialog-in 180ms ease-out;
+  }
+
+  &::backdrop {
+    background: var(--color-backdrop);
+  }
+}
+
+@keyframes cell-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-6px) scale(0.98);
+  }
+}
+
+/* Public page */
+.public-status {
+  background-color: var(--color-btn-primary-hover);
+  background-image: url("/static/img/dice-background.svg");
+  background-size: clamp(140px, 22vmin, 280px);
+  color: #ffffff;
+}
+
+.public-party {
+  filter: invert(1);
+  opacity: 0.9;
+  animation: public-party-in 600ms ease-out both;
+}
+
+@keyframes public-party-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cal-slot,
+  .cell-dialog[open],
+  .public-party {
+    transition: none;
+    animation: none;
+  }
 }

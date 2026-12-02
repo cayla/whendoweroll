@@ -1,0 +1,63 @@
+"""Public status page and calendar feed."""
+
+from datetime import UTC, date, datetime, time, timedelta
+from zoneinfo import ZoneInfo
+
+from app.services.timeutil import today_in
+from tests.helpers import create_campaign_via_form
+
+
+def _add_session(client, c, days, status, start="19:00"):
+    day = (today_in("America/New_York") + timedelta(days=days)).isoformat()
+    client.post(
+        c.admin + "/sessions",
+        data={"day": day, "slot": "evening", "start_local": start, "duration_hours": "3", "status": status},
+    )
+    return day
+
+
+def test_public_status_states(client):
+    c = create_campaign_via_form(client)
+    assert "Up in the air" in client.get(f"/c/{c.public_id}").text
+    _add_session(client, c, 5, "tentative")
+    assert "Tentatively" in client.get(f"/c/{c.public_id}").text
+    _add_session(client, c, 2, "locked")
+    r = client.get(f"/c/{c.public_id}")
+    assert "Locked in &middot;" in r.text
+    assert "After that" in r.text
+
+
+def test_public_shows_viewer_local_time(client):
+    c = create_campaign_via_form(client)
+    _add_session(client, c, 3, "locked", start="19:00")
+    client.cookies.set("whendoweroll_viewer_tz", "America/Los_Angeles")
+    assert "(4 PM your time)" in client.get(f"/c/{c.public_id}").text
+
+
+def test_ics_feed(client):
+    c = create_campaign_via_form(client, name="Gazebo")
+    empty = client.get(f"/c/{c.public_id}/calendar.ics")
+    assert empty.headers["content-type"].startswith("text/calendar")
+    assert "STATUS:CANCELLED" in empty.text  # placeholder only
+
+    day = _add_session(client, c, 3, "tentative")
+    _add_session(client, c, 10, "locked")
+    body = client.get(f"/c/{c.public_id}/calendar.ics").text
+    assert "SUMMARY:Gazebo (tentative)" in body
+    assert "STATUS:TENTATIVE" in body
+    assert "STATUS:CONFIRMED" in body
+    assert "placeholder" not in body
+    start = datetime.combine(date.fromisoformat(day), time(19, 0), tzinfo=ZoneInfo("America/New_York"))
+    assert f"DTSTART:{start.astimezone(UTC).strftime('%Y%m%dT%H%M%SZ')}" in body
+
+
+def test_viewer_timezone_override(client):
+    r = client.post("/viewer-timezone", data={"timezone": "Europe/Berlin", "next": "/c/x"}, follow_redirects=False)
+    assert r.status_code == 303
+    assert r.headers["location"] == "/c/x"
+    assert "whendoweroll_viewer_tz=Europe%2FBerlin;" in r.headers["set-cookie"]
+    r = client.post(
+        "/viewer-timezone", data={"timezone": "Europe/Berlin", "next": "//evil.example"}, follow_redirects=False
+    )
+    assert r.headers["location"] == "/"
+    assert client.post("/viewer-timezone", data={"timezone": "Nope"}).status_code == 400

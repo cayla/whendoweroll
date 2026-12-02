@@ -1,16 +1,11 @@
 """Super admin UI: login, list/delete campaigns, new-campaign override, spam cleanup."""
 
-from __future__ import annotations
-
 from app import settings as settings_module
 from app.super_admin_auth import SESSION_COOKIE_NAME
-from tests.helpers import add_recurring_slot, create_campaign_via_form, post_create_campaign
+from tests.helpers import create_campaign_via_form, post_create_campaign
 
-_SPAM_PITCH = (
-    "Hello whendoweroll.com, I was reviewing your website and noticed a few SEO "
-    "and website performance issues that may be affecting your Google rankings."
-)
-assert len(_SPAM_PITCH) > 80
+_SPAM_PITCH = "Hello whendoweroll.com, I noticed SEO issues on your site"
+assert 40 < len(_SPAM_PITCH) <= 80
 
 
 def _login(client):
@@ -34,7 +29,7 @@ def test_super_admin_login_bad_password(client):
 
 
 def test_super_admin_list_and_delete_campaign(client):
-    created = create_campaign_via_form(client, name="Listed", timezone="UTC", player_names="", horizon_weeks=2)
+    created = create_campaign_via_form(client, name="Listed", timezone="UTC", player_names="")
 
     _login(client)
     r = client.get("/internal/super-admin")
@@ -42,6 +37,7 @@ def test_super_admin_list_and_delete_campaign(client):
     assert "Listed" in r.text
     assert created.public_id in r.text
     assert " AM" in r.text or " PM" in r.text
+    assert "Responded" in r.text
 
     d = client.post(
         f"/internal/super-admin/campaigns/{created.public_id}/delete",
@@ -52,7 +48,7 @@ def test_super_admin_list_and_delete_campaign(client):
 
 
 def test_super_admin_delete_requires_session(client):
-    created = create_campaign_via_form(client, name="Guarded", timezone="UTC", player_names="", horizon_weeks=2)
+    created = create_campaign_via_form(client, name="Guarded", timezone="UTC", player_names="")
 
     r = client.post(f"/internal/super-admin/campaigns/{created.public_id}/delete", follow_redirects=False)
     assert r.status_code == 303
@@ -69,7 +65,7 @@ def test_super_admin_new_campaigns_override(client, monkeypatch):
         follow_redirects=True,
     )
     assert settings_module.new_campaigns_disabled() is True
-    blocked = post_create_campaign(client, name="Nope", timezone="UTC", player_names="", horizon_weeks=2)
+    blocked = post_create_campaign(client, name="Nope", timezone="UTC", player_names="")
     assert blocked.status_code == 403
 
     client.post(
@@ -78,8 +74,8 @@ def test_super_admin_new_campaigns_override(client, monkeypatch):
         follow_redirects=True,
     )
     assert settings_module.new_campaigns_disabled() is False
-    ok = post_create_campaign(client, name="Yes", timezone="UTC", player_names="", horizon_weeks=2)
-    assert ok.status_code == 200
+    ok = post_create_campaign(client, name="Yes", timezone="UTC", player_names="")
+    assert ok.status_code == 303
 
     monkeypatch.setenv("WHENDOWEROLL_DISABLE_NEW_CAMPAIGNS", "1")
     client.post(
@@ -97,23 +93,20 @@ def test_super_admin_spam_section_lists_pitch_campaigns_only(client):
         name="Wilson Web",
         timezone="UTC",
         player_names=[_SPAM_PITCH, "Best regards,"],
-        horizon_weeks=2,
     )
     short_empty = create_campaign_via_form(
         client,
         name="Fresh Legit",
         timezone="UTC",
         player_names=["Alice", "Bob"],
-        horizon_weeks=2,
     )
     slotted = create_campaign_via_form(
         client,
         name="Real Table",
         timezone="UTC",
         player_names=[_SPAM_PITCH],
-        horizon_weeks=2,
     )
-    add_recurring_slot(client, public_id=slotted.public_id, admin_secret=slotted.admin_secret)
+    client.post(slotted.player(0) + "/done")  # someone responded: a real table
 
     _login(client)
     r = client.get("/internal/super-admin")
@@ -135,23 +128,20 @@ def test_super_admin_cleanup_spam_deletes_candidates_only(client):
         name="Ken Karp",
         timezone="UTC",
         player_names=[_SPAM_PITCH],
-        horizon_weeks=2,
     )
     short_empty = create_campaign_via_form(
         client,
         name="Keep Me",
         timezone="UTC",
         player_names=["Sam"],
-        horizon_weeks=2,
     )
     slotted = create_campaign_via_form(
         client,
         name="Keep Slotted",
         timezone="UTC",
         player_names=["Jamie"],
-        horizon_weeks=2,
     )
-    add_recurring_slot(client, public_id=slotted.public_id, admin_secret=slotted.admin_secret)
+    client.post(slotted.player(0) + "/done")  # someone responded: a real table
 
     _login(client)
     d = client.post("/internal/super-admin/cleanup-spam", follow_redirects=False)
@@ -173,7 +163,6 @@ def test_super_admin_cleanup_spam_requires_session(client):
         name="Blocked Spam",
         timezone="UTC",
         player_names=[_SPAM_PITCH],
-        horizon_weeks=2,
     )
     r = client.post("/internal/super-admin/cleanup-spam", follow_redirects=False)
     assert r.status_code == 303

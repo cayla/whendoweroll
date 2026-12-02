@@ -1,0 +1,77 @@
+(function () {
+  "use strict";
+
+  var TZ_COOKIE = "whendoweroll_viewer_tz";
+
+  function readCookie(name) {
+    var m = document.cookie.match(new RegExp("(?:^|; )" + name + "=([^;]*)"));
+    return m ? decodeURIComponent(m[1]).replace(/^"|"$/g, "") : null;
+  }
+
+  // Viewer timezone: remember the browser's guess (no reload) unless the viewer picked one.
+  var browserTz = null;
+  try {
+    browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+  } catch (e) {}
+  var viewerTz = readCookie(TZ_COOKIE);
+  if (!viewerTz && browserTz) {
+    document.cookie = TZ_COOKIE + "=" + encodeURIComponent(browserTz) + ";path=/;max-age=34560000;SameSite=Lax";
+    viewerTz = browserTz;
+  }
+
+  document.querySelectorAll("[data-tz-notice]").forEach(function (el) {
+    var campaignTz = el.getAttribute("data-campaign-tz");
+    if (!viewerTz || !campaignTz || viewerTz === campaignTz) return;
+    var slot = el.querySelector("[data-tz-viewer]");
+    if (slot) slot.textContent = viewerTz.replace(/_/g, " ");
+    el.classList.remove("hidden");
+  });
+
+  // Home page: preselect the browser's timezone in the create form.
+  var tzSelect = document.querySelector("[data-detect-tz]");
+  if (tzSelect && browserTz) {
+    for (var i = 0; i < tzSelect.options.length; i++) {
+      if (tzSelect.options[i].value === browserTz) {
+        tzSelect.value = browserTz;
+        break;
+      }
+    }
+  }
+
+  // Copy buttons: data-copy="<input id>".
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-copy]");
+    if (!btn) return;
+    var input = document.getElementById(btn.getAttribute("data-copy"));
+    if (!input) return;
+    var done = function () {
+      var label = btn.textContent;
+      btn.textContent = "Copied";
+      setTimeout(function () {
+        btn.textContent = label;
+      }, 1500);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(input.value).then(done, function () {
+        input.select();
+      });
+    } else {
+      input.select();
+      document.execCommand("copy");
+      done();
+    }
+  });
+
+  // DM grid: open the slot dialog once htmx has loaded its body.
+  var cellDialog = document.getElementById("cell-dialog");
+  if (cellDialog) {
+    document.body.addEventListener("htmx:afterSwap", function (e) {
+      if (e.detail.target && e.detail.target.id === "cell-dialog-body" && !cellDialog.open) {
+        cellDialog.showModal();
+      }
+    });
+    cellDialog.addEventListener("click", function (e) {
+      if (e.target === cellDialog || e.target.closest("[data-dialog-close]")) cellDialog.close();
+    });
+  }
+})();

@@ -9,7 +9,7 @@
     <div class="home-hero-content relative z-10 px-4 pt-14 pb-[calc(3.5rem+10px)] md:pt-20 md:pb-[calc(5rem+10px)] lg:pt-24 lg:pb-[calc(6rem+10px)] text-center">
       <h1 id="home-hero-heading" class="heading home-hero-title text-4xl md:text-6xl">Roll for Initiative</h1>
       <p class="home-hero-lede mt-5 max-w-xl mx-auto leading-relaxed text-lg md:text-xl">
-        Spin up a lightweight scheduler for your campaign
+        Your players block the nights that never work. You see the overlap and lock in the next game.
       </p>
       <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
         {% if not new_campaigns_disabled %}
@@ -45,7 +45,7 @@
           </div>
           <h3 class="heading text-lg text-ink mt-4 mb-2">No Accounts</h3>
           <p class="text-sm text-muted leading-relaxed m-0">
-            One secret admin link for you and a private link per player. That&apos;s the whole login. No passwords, no sign-up wall.
+            A DM link for you and a short link per player. That&apos;s the whole login. No passwords, no sign-up wall.
           </p>
         </div>
       </article>
@@ -55,9 +55,9 @@
           <div class="home-feature-card-icon" aria-hidden="true">
             <img src="{{ url_for('static', path='img/hero-dice/d6-dice.svg') }}" alt="" width="48" height="48" class="home-feature-dice" decoding="async">
           </div>
-          <h3 class="heading text-lg text-ink mt-4 mb-2">Players Stay Private</h3>
+          <h3 class="heading text-lg text-ink mt-4 mb-2">Block What Never Works</h3>
           <p class="text-sm text-muted leading-relaxed m-0">
-            Private links for players; your admin URL stays apart. Run the roster from there and regenerate a player link when you need a new one. The old URL stops working.
+            &ldquo;No weekdays.&rdquo; &ldquo;No Thursdays.&rdquo; &ldquo;Nothing the 2nd week of the month.&rdquo; Then tap single days for the exceptions.
           </p>
         </div>
       </article>
@@ -67,9 +67,9 @@
           <div class="home-feature-card-icon" aria-hidden="true">
             <img src="{{ url_for('static', path='img/hero-dice/d10-dice.svg') }}" alt="" width="48" height="48" class="home-feature-dice" decoding="async">
           </div>
-          <h3 class="heading text-lg text-ink mt-4 mb-2">Recurring Sessions</h3>
+          <h3 class="heading text-lg text-ink mt-4 mb-2">See the Overlap</h3>
           <p class="text-sm text-muted leading-relaxed m-0">
-            Offer recurring slots and how far ahead you plan. Players mark when they&apos;re free instead of chasing replies in chat.
+            A heat map of who&apos;s free, plus the nights that keep working. Pencil one in, lock it, and it lands on everyone&apos;s calendar.
           </p>
         </div>
       </article>
@@ -91,13 +91,13 @@
 
       <div>
         <label class="block text-sm font-medium text-ink" for="create-campaign-timezone">Timezone</label>
-        <select id="create-campaign-timezone" name="timezone" required class="form-field">
+        <select id="create-campaign-timezone" name="timezone" required class="form-field" data-detect-tz>
           <option value="" disabled {% if not default_tz %}selected{% endif %} hidden>Select a timezone</option>
           {% for value, label in timezone_options %}
             <option value="{{ value }}" {% if value == default_tz %}selected{% endif %}>{{ label }}</option>
           {% endfor %}
         </select>
-        <p class="mt-1 text-sm text-muted">Used to interpret weekly recurring times</p>
+        <p class="mt-1 text-sm text-muted">Picked from your browser. Session times are shown in this zone.</p>
       </div>
 
       <div>
@@ -105,14 +105,6 @@
         <textarea id="create-player-names" name="player_names" rows="5" placeholder="Alice&#10;Bob&#10;Cayla"
                   class="form-field font-mono text-sm"></textarea>
         <p class="text-sm text-muted">Optional. You can add more later.</p>
-      </div>
-
-      <div>
-        <label class="block text-sm font-medium text-ink" for="create-horizon-weeks">Scheduling horizon</label>
-        <div class="mt-1 flex items-center gap-2">
-          <input id="create-horizon-weeks" name="horizon_weeks" type="number" min="1" max="52" value="12" class="w-24 form-field">
-          <span class="text-sm text-muted">weeks of recurring sessions</span>
-        </div>
       </div>
 
       <div class="pt-2 flex flex-wrap gap-2 justify-end">
@@ -135,10 +127,9 @@
       <div>
         <p class="font-medium text-ink m-0">Import from JSON</p>
         <p class="mt-1 text-sm text-muted">
-          Import the JSON file you downloaded from your campaign&rsquo;s Admin Dashboard. This will create a
-          <strong class="font-medium text-ink">new</strong> campaign with regenerated links.
-          The JSON file does not include your old link tokens. For exports from this app, the prior campaign is
-          removed from the server after a successful restore, so old URLs stop working.
+          Import the backup you downloaded from your campaign&rsquo;s DM page. This creates a
+          <strong class="font-medium text-ink">new</strong> campaign with new links for you and every player.
+          The original campaign is left alone; delete it from its DM page if you no longer need it.
         </p>
       </div>
       <div>

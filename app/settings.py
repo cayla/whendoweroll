@@ -1,7 +1,5 @@
 """Process-level settings from environment variables."""
 
-from __future__ import annotations
-
 import os
 
 # When not None, overrides ``WHENDOWEROLL_DISABLE_NEW_CAMPAIGNS`` for this process.

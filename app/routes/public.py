@@ -1,123 +1,60 @@
-"""Public read-only campaign home."""
+"""Public campaign page and the calendar feed."""
 
-from __future__ import annotations
-
-from zoneinfo import ZoneInfoNotFoundError
-
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi import APIRouter, Depends, Request
+from fastapi.responses import HTMLResponse, Response
 from sqlmodel import Session
 
 from app.db import get_session
 from app.deps import get_campaign_or_404
-from app.services.availability import eligible_not_never_count_for_slot
-from app.services.consensus import (
-    count_availability_buckets_for_occurrence,
-    find_next_meets,
-    player_lookup,
-)
-from app.services.consensus_ics import PUBLIC_LOCKED_SESSION_LIMIT, build_consensus_ics_events
-from app.services.ical import build_ics
-from app.services.public_consensus_data import load_public_consensus_data
-from app.templates_setup import COMMON_TIMEZONES, templates
-from app.view_timezone import effective_display_timezone, redirect_with_viewer_timezone
+from app.models import SessionStatus
+from app.services.ical import IcsEvent, build_ics, placeholder_event
+from app.services.sessions import describe_session, session_end, session_start, slot_label, upcoming_sessions
+from app.services.timeutil import today_in
+from app.templates_setup import templates
+from app.viewing import viewer_timezone
 
 router = APIRouter()
 
 
 @router.get("/c/{public_id}", response_class=HTMLResponse)
-def public_home(
-    public_id: str,
-    request: Request,
-    session: Session = Depends(get_session),
-) -> HTMLResponse:
+def public_home(public_id: str, request: Request, session: Session = Depends(get_session)) -> HTMLResponse:
     campaign = get_campaign_or_404(session, public_id)
-    data = load_public_consensus_data(session, campaign)
-
-    display_tz = effective_display_timezone(request, campaign.timezone)
-
-    upcoming_meets = find_next_meets(
-        data.occurrences_public,
-        data.players,
-        data.availability,
-        policy=campaign.consensus_policy,
-        opt_outs=data.opt_outs,
-        limit=PUBLIC_LOCKED_SESSION_LIMIT,
-        proximity_occurrences=data.occurrences_full if campaign.prefer_full_party else None,
-    )
-
-    horizon_preview = data.occurrences_full[:25]
-    occurrence_rows: list[dict] = []
-    for occ in horizon_preview:
-        yes_denom = eligible_not_never_count_for_slot(data.availability, data.players, occ.slot_id)
-        if yes_denom == 0:
-            continue
-        can_make, cant_make, no_answer = count_availability_buckets_for_occurrence(
-            occ, data.players, data.availability, data.opt_outs
-        )
-        occurrence_rows.append(
-            {
-                "occ": occ,
-                "can_make": can_make,
-                "cant_make": cant_make,
-                "no_answer": no_answer,
-            }
-        )
-    occurrence_rows_were_filtered = bool(horizon_preview) and not occurrence_rows
-
-    player_lookup_map = player_lookup(data.players)
-    mandatory_attendees = [p for p in data.players if p.is_mandatory]
-    has_mandatory = bool(mandatory_attendees)
-
+    viewer_tz = viewer_timezone(request)
+    upcoming = [
+        {"session": gs, "when": describe_session(gs, campaign.timezone, viewer_tz), "slot": slot_label(gs.slot)}
+        for gs in upcoming_sessions(session, campaign, today_in(campaign.timezone), limit=4)
+    ]
     return templates.TemplateResponse(
         request,
         "public.html",
         {
             "campaign": campaign,
-            "players": data.players,
-            "slots": data.slots,
-            "display_tz": display_tz,
-            "upcoming_meets": upcoming_meets,
-            "occurrence_rows": occurrence_rows,
-            "occurrence_rows_were_filtered": occurrence_rows_were_filtered,
-            "player_lookup": player_lookup_map,
-            "total_players": len(data.players),
-            "has_mandatory": has_mandatory,
-            "mandatory_attendees": mandatory_attendees,
-            "timezones": COMMON_TIMEZONES,
+            "next": upcoming[0] if upcoming else None,
+            "later": upcoming[1:],
+            "ics_url": f"{str(request.base_url).rstrip('/')}/c/{campaign.public_id}/calendar.ics",
+            "viewer_tz": viewer_tz,
         },
     )
 
 
-@router.post("/c/{public_id}/display-timezone", response_class=RedirectResponse)
-def set_public_display_timezone(
-    public_id: str,
-    timezone: str = Form(...),
-    session: Session = Depends(get_session),
-) -> RedirectResponse:
-    get_campaign_or_404(session, public_id)
-    try:
-        return redirect_with_viewer_timezone(f"/c/{public_id}", timezone)
-    except ValueError, ZoneInfoNotFoundError:
-        raise HTTPException(status_code=400, detail="Unknown timezone") from None
-
-
-@router.get("/c/{public_id}/calendar-consensus.ics")
-def calendar_consensus_ics(
-    public_id: str,
-    session: Session = Depends(get_session),
-) -> Response:
-    """Single per-campaign feed: full-consensus windows plus near-consensus
-    (one missing) windows whose summaries are prefixed with ``[missing: …]``.
-
-    Public-tier (gated only by the unguessable ``public_id``) so the same URL
-    can be shared with the whole roster — there is no per-player feed.
-    """
+@router.get("/c/{public_id}/calendar.ics")
+def calendar_feed(public_id: str, session: Session = Depends(get_session)) -> Response:
+    """Every upcoming penciled-in (TENTATIVE) and locked (CONFIRMED) session."""
     campaign = get_campaign_or_404(session, public_id)
-    data = load_public_consensus_data(session, campaign)
-    body = build_ics(build_consensus_ics_events(campaign, data))
+    events = [
+        IcsEvent(
+            uid=f"{campaign.public_id}-{gs.id}@whendoweroll.com",
+            start=session_start(gs, campaign.timezone),
+            end=session_end(gs, campaign.timezone),
+            summary=campaign.name if gs.status == SessionStatus.locked else f"{campaign.name} (tentative)",
+            description=gs.note,
+            status="CONFIRMED" if gs.status == SessionStatus.locked else "TENTATIVE",
+        )
+        for gs in upcoming_sessions(session, campaign, today_in(campaign.timezone))
+    ]
+    body = build_ics(events or [placeholder_event(campaign.public_id, campaign.name)])
     return Response(
         content=body,
         media_type="text/calendar; charset=utf-8",
-        headers={"Content-Disposition": 'inline; filename="calendar-consensus.ics"'},
+        headers={"Content-Disposition": 'inline; filename="calendar.ics"'},
     )

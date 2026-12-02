@@ -41,7 +41,7 @@
   {% block content %}{% endblock %}
 </main>
 <footer class="max-w-5xl mx-auto px-4 mt-10 pt-6 pb-8 border-t border-line text-xs text-muted text-center space-y-2">
-  <p>Links are your login. Share player URLs privately and guard your admin URL.</p>
+  <p>Links are your login. Keep your DM link to yourself.</p>
   <p>
     Something broken or confusing?
     <a href="https://github.com/cayla/whendoweroll/issues" target="_blank" rel="noopener noreferrer"
@@ -49,6 +49,7 @@
   </p>
 </footer>
 <script src="{{ url_for('static', path='js/theme-ui.js') }}?v={{ static_version }}"></script>
+<script src="{{ url_for('static', path='js/page-helpers.js') }}?v={{ static_version }}"></script>
 {% block page_scripts %}{% endblock %}
 </body>
 </html>
