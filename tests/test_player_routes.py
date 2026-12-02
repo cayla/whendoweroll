@@ -110,3 +110,13 @@ def test_pages_are_gzipped(client):
     c = create_campaign_via_form(client)
     r = client.get(c.player(0), headers={"Accept-Encoding": "gzip"})
     assert r.headers.get("content-encoding") == "gzip"
+
+
+def test_active_quick_picks_are_hidden_until_cancelled(client):
+    c = create_campaign_via_form(client)
+    r = client.post(c.player(0) + "/rules", data={"preset": "no-weekdays"}, headers=HX)
+    assert 'value="no-weekdays"' not in r.text
+    assert 'value="no-weekends"' in r.text
+    rule_id = re.search(r"/rules/(\d+)/delete", r.text).group(1)
+    r = client.post(c.player(0) + f"/rules/{rule_id}/delete", headers=HX)
+    assert 'value="no-weekdays"' in r.text

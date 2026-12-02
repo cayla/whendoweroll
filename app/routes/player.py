@@ -67,6 +67,7 @@ def _planner_context(
     viewer_tz = viewer_timezone(request)
     slots = campaign_slots(session, campaign)
     upcoming = _upcoming(session, campaign, today, avail, slots, viewer_tz)
+    active_specs = {RuleSpec.from_row(r) for r in rules}
     return {
         "campaign": campaign,
         "player": player,
@@ -78,7 +79,8 @@ def _planner_context(
         "rules": [(r.id, RuleSpec.from_row(r).describe(slots)) for r in rules],
         "aways": [(a.id, describe_away(a)) for a in aways],
         "today": today,
-        "presets": [(key, label) for key, (label, _spec) in presets(slots).items()],
+        # Hide quick picks the player already has as a rule; they come back once it's cancelled.
+        "presets": [(key, label) for key, (label, spec) in presets(slots).items() if spec not in active_specs],
         "upcoming": upcoming,
         "viewer_tz": viewer_tz,
     }
