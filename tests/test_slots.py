@@ -31,7 +31,7 @@ def test_span_text_formats_and_tz():
 
 def test_new_campaign_gets_default_slots(client):
     c = create_campaign_via_form(client)
-    assert list(c.slots) == ["morning", "afternoon", "late afternoon", "evening", "late"]
+    assert list(c.slots) == ["morning", "afternoon", "late day", "evening", "late"]
     page = client.get(c.admin).text
     assert 'value="09:00"' in page
     assert 'value="22:00"' in page
@@ -67,7 +67,7 @@ def test_add_edit_and_validate_slots(client):
     assert r.status_code == 200  # followed redirect
     slots = slots_on_page(client.get(c.admin).text)
     # Sorted by start time, so Brunch lands between Morning and Afternoon.
-    assert list(slots) == ["morning", "brunch", "afternoon", "late afternoon", "evening", "late"]
+    assert list(slots) == ["morning", "brunch", "afternoon", "late day", "evening", "late"]
 
     # Six is the cap.
     r = client.post(c.admin + "/slots", data={"label": "Seven", "start_local": "07:00", "end_local": "08:00"})
@@ -120,7 +120,7 @@ def test_remove_slot_refused_with_upcoming_session_or_last_slot(client):
     assert r.status_code == 400
     assert "Remove that session first" in r.text
 
-    for label in ("morning", "afternoon", "late afternoon", "late"):
+    for label in ("morning", "afternoon", "late day", "late"):
         assert client.post(c.admin + f"/slots/{c.slot(label)}/delete").status_code == 200
     assert client.get(c.admin).status_code == 200
 

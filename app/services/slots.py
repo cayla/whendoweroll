@@ -11,7 +11,7 @@ from app.services.timeutil import format_clock, parse_hhmm
 DEFAULT_SLOTS: tuple[tuple[str, str, str], ...] = (
     ("Morning", "09:00", "12:00"),
     ("Afternoon", "12:00", "15:00"),
-    ("Late afternoon", "15:00", "18:00"),
+    ("Late day", "15:00", "18:00"),
     ("Evening", "18:00", "22:00"),
     ("Late", "22:00", "00:00"),
 )
