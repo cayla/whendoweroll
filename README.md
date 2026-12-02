@@ -22,7 +22,7 @@ It works the way most groups already organize: everyone says when they
 2. **Players get plain, short links** listed on the DM page. Each link opens a
    six-week Sun–Sat calendar (page forward as far as you like). Every day is
    split into the campaign's times of day — Morning (9 AM–noon), Afternoon
-   (noon–3 PM), Late day (3–6 PM), Evening (6–10 PM), and Late
+   (noon–3 PM), Late day (3–6 PM), Evening (6–10 PM), and Night
    (10 PM–midnight) by default. The DM
    can rename them, adjust their rough spans, or add and remove them (one to
    six). Hovering a slot shows its span with the timezone, e.g.

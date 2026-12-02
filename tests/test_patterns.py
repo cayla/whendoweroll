@@ -11,7 +11,7 @@ SLOTS = [
     DaySlot(id=1, campaign_id=1, label="Morning", start_local="09:00", end_local="12:00"),
     DaySlot(id=2, campaign_id=1, label="Afternoon", start_local="12:00", end_local="18:00"),
     DaySlot(id=3, campaign_id=1, label="Evening", start_local="18:00", end_local="22:00"),
-    DaySlot(id=4, campaign_id=1, label="Late", start_local="22:00", end_local="00:00"),
+    DaySlot(id=4, campaign_id=1, label="Night", start_local="22:00", end_local="00:00"),
 ]
 IDS = [1, 2, 3, 4]
 

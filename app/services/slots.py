@@ -13,7 +13,7 @@ DEFAULT_SLOTS: tuple[tuple[str, str, str], ...] = (
     ("Afternoon", "12:00", "15:00"),
     ("Late day", "15:00", "18:00"),
     ("Evening", "18:00", "22:00"),
-    ("Late", "22:00", "00:00"),
+    ("Night", "22:00", "00:00"),
 )
 MAX_SLOTS = 6
 MAX_LABEL = 20
