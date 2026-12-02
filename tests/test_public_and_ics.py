@@ -62,6 +62,34 @@ def test_ics_feed(client):
     assert f"DTSTART:{start.astimezone(UTC).strftime('%Y%m%dT%H%M%SZ')}" in body
 
 
+def test_ics_keeps_recent_past_sessions(client, engine):
+    from sqlmodel import Session
+
+    from app.models import GameSession, SessionStatus
+
+    c = create_campaign_via_form(client, name="Gazebo")
+    today = today_in("America/New_York")
+    with Session(engine) as s:
+        for days_ago, note in ((10, "recent"), (200, "ancient")):
+            s.add(
+                GameSession(
+                    campaign_id=1,
+                    day=today - timedelta(days=days_ago),
+                    slot_id=c.slot("evening"),
+                    start_local="19:00",
+                    duration_hours=3,
+                    status=SessionStatus.locked,
+                    note=note,
+                )
+            )
+        s.commit()
+    body = client.get(f"/c/{c.public_id}/calendar.ics").text
+    assert "DESCRIPTION:recent" in body
+    assert "ancient" not in body
+    # The public page still only shows what's coming up.
+    assert "Up in the air" in client.get(f"/c/{c.public_id}").text
+
+
 def test_viewer_timezone_override(client):
     r = client.post("/viewer-timezone", data={"timezone": "Europe/Berlin", "next": "/c/x"}, follow_redirects=False)
     assert r.status_code == 303

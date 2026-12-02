@@ -876,6 +876,37 @@ main [id] {
   }
 }
 
+/* Hidden until a keyboard user tabs to it. */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+
+  &:focus {
+    position: static;
+    display: inline-block;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.25rem;
+    background: var(--color-btn-primary);
+    color: var(--color-on-btn-primary);
+    font-size: 0.8125rem;
+  }
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 1.5rem;
+  z-index: 30;
+  transform: translateX(-50%);
+  max-width: min(100vw - 2rem, 28rem);
+  padding: 0.625rem 1rem;
+  border-radius: 0.375rem;
+  background: var(--color-ink);
+  color: var(--color-canvas);
+  font-size: 0.875rem;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.2);
+}
+
 /* DM getting-started guide: "?" toggle pinned to the header's top-right. */
 .dm-header {
   position: relative;

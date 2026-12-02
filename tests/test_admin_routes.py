@@ -170,3 +170,35 @@ def test_delete_campaign(client):
     assert client.post(c.admin + "/delete", follow_redirects=False).status_code == 303
     assert client.get(f"/c/{c.public_id}").status_code == 404
     assert client.get(c.player(0)).status_code == 404
+
+
+def test_form_errors_render_a_page_with_a_way_back(client):
+    c = create_campaign_via_form(client)
+    r = client.post(
+        c.admin + "/slots",
+        data={"label": "Evening", "start_local": "1", "end_local": "2"},
+        headers={"referer": "http://testserver" + c.admin + "?start=2030-01-06"},
+    )
+    assert r.status_code == 400
+    assert r.headers["content-type"].startswith("text/html")
+    assert "Times must look like 18:00" in r.text
+    assert f'href="{c.admin}?start=2030-01-06"' in r.text
+    # Missing fields (FastAPI validation) get the same treatment, and a foreign referer is ignored.
+    r = client.post(c.admin + "/settings", data={}, headers={"referer": "https://evil.example/x"})
+    assert r.status_code == 422
+    assert "didn&#39;t make sense" in r.text
+    assert 'href="/"' in r.text
+    # htmx requests keep JSON so the page can show a toast.
+    r = client.post(c.player(0) + "/rules", data={}, headers={"HX-Request": "true"})
+    assert r.status_code == 400
+    assert r.json()["detail"].startswith("Pick at least one")
+
+
+def test_calendars_have_skip_links(client):
+    c = create_campaign_via_form(client)
+    admin = client.get(c.admin).text
+    assert 'href="#after-grid" class="skip-link"' in admin
+    assert 'id="after-grid"' in admin
+    player = client.get(c.player(0)).text
+    assert 'href="#after-player-grid" class="skip-link"' in player
+    assert 'id="after-player-grid"' in player

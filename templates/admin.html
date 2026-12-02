@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "fragments/cal_macros.html" import weekday_header, day_classes, session_classes, session_mark, paging_nav, tz_notice, slot_key, slot_title, back_to_top %}
+{% from "fragments/cal_macros.html" import weekday_header, day_classes, session_classes, session_mark, paging_nav, tz_notice, slot_key, slot_title, back_to_top, skip_grid %}
 {% block title %}DM &middot; {{ campaign.name }}{% endblock %}
 {% block header_center %}{{ campaign.name }} <span class="text-[color:var(--color-header-muted)] font-normal">&middot; DM</span>{% endblock %}
 
@@ -94,6 +94,7 @@
       <span><span class="cal-slot sess-locked"></span>Locked</span>
       <span><span class="cal-slot sess-locked is-conflict"></span>Someone blocked it</span>
     </div>
+    {{ skip_grid("after-grid") }}
     <div class="cal">
       {{ weekday_header() }}
       {% for week in weeks %}
@@ -115,6 +116,7 @@
       {% endfor %}
     </div>
 
+    <span id="after-grid" tabindex="-1"></span>
     {% if patterns %}
     <div class="pt-4">
       <h3 class="text-sm font-semibold text-ink">Patterns worth a look <span class="font-normal text-muted">(next 6 weeks)</span></h3>
@@ -227,7 +229,7 @@
         <input name="name" required maxlength="80" value="{{ campaign.name }}" class="form-field">
       </label>
       <label class="block text-sm font-medium text-ink">Campaign timezone
-        <select name="timezone" class="form-field">
+        <select name="timezone" class="form-field" aria-describedby="tz-change-hint">
           {% for value, label in timezone_options %}
           <option value="{{ value }}" {% if value == campaign.timezone %}selected{% endif %}>{{ label }}</option>
           {% endfor %}
@@ -237,6 +239,10 @@
         <input name="default_session_hours" type="number" step="0.5" min="{{ min_hours }}" max="{{ max_hours }}"
                value="{{ campaign.default_session_hours }}" class="form-field">
       </label>
+      <p id="tz-change-hint" class="md:col-span-3 m-0 text-xs text-muted">
+        Changing the timezone keeps sessions at the same clock time in the new zone (7 PM stays 7 PM),
+        so they move for anyone outside it.
+      </p>
       <div class="md:col-span-3"><button type="submit" class="btn px-4 py-2">Save settings</button></div>
     </form>
     {{ back_to_top() }}

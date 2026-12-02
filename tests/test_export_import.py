@@ -82,3 +82,19 @@ def test_rejects_junk_and_v1(client):
         "players": [],
     }
     assert _restore(client, bad_tz).status_code == 400
+
+
+def test_checked_in_sample_backup_restores(client):
+    """README points people at this file; keep it importable."""
+    from pathlib import Path
+
+    sample = Path(__file__).resolve().parent.parent / "test-campaign-export.json"
+    r = client.post(
+        "/import",
+        files={"backup": ("sample.json", sample.read_bytes(), "application/json")},
+        follow_redirects=False,
+    )
+    assert r.status_code == 303, r.text
+    page = client.get(r.headers["location"]).text
+    assert "Trouble with the Gazebo" in page
+    assert "4 of 5 players responded" in page

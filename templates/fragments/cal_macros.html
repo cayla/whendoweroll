@@ -53,3 +53,7 @@
 {% macro back_to_top() -%}
 <p class="back-to-top"><a href="#top">Back to top &uarr;</a></p>
 {%- endmacro %}
+
+{% macro skip_grid(target) -%}
+<a href="#{{ target }}" class="skip-link">Skip past the calendar</a>
+{%- endmacro %}

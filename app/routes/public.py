@@ -1,5 +1,7 @@
 """Public campaign page and the calendar feed."""
 
+from datetime import timedelta
+
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, Response
 from sqlmodel import Session
@@ -14,6 +16,8 @@ from app.templates_setup import templates
 from app.viewing import viewer_timezone
 
 router = APIRouter()
+
+FEED_HISTORY = timedelta(days=90)
 
 
 @router.get("/c/{public_id}", response_class=HTMLResponse)
@@ -39,7 +43,11 @@ def public_home(public_id: str, request: Request, session: Session = Depends(get
 
 @router.get("/c/{public_id}/calendar.ics")
 def calendar_feed(public_id: str, session: Session = Depends(get_session)) -> Response:
-    """Every upcoming penciled-in (TENTATIVE) and locked (CONFIRMED) session."""
+    """Penciled-in (TENTATIVE) and locked (CONFIRMED) sessions, upcoming plus the last ~90 days.
+
+    Past sessions stay in the feed so subscribed calendars keep the history instead of
+    deleting events once their day passes.
+    """
     campaign = get_campaign_or_404(session, public_id)
     events = [
         IcsEvent(
@@ -50,7 +58,7 @@ def calendar_feed(public_id: str, session: Session = Depends(get_session)) -> Re
             description=gs.note,
             status="CONFIRMED" if gs.status == SessionStatus.locked else "TENTATIVE",
         )
-        for gs in upcoming_sessions(session, campaign, today_in(campaign.timezone))
+        for gs in upcoming_sessions(session, campaign, today_in(campaign.timezone) - FEED_HISTORY)
     ]
     body = build_ics(events or [placeholder_event(campaign.public_id, campaign.name)])
     return Response(

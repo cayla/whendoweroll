@@ -97,9 +97,11 @@ Campaign** on the home page and you'll land on its DM page with fresh links.
 
 Upgrading from v1: on startup the app drops the v1 tables (`campaign`,
 `player`, `slot`, `availability`, `occurrence_opt_out`) if it finds them.
-v1 campaigns and v1 backups are not carried over. Databases from early
-pre-release v2 builds (before times of day were configurable) are reset the
-same way.
+v1 campaigns and v1 backups are not carried over.
+
+Deploying this over v1 deletes every existing campaign on first start, so
+snapshot the Fly volume first (`fly volumes snapshots create <volume-id>`).
+Any later schema change needs a real migration; the reset only recognises v1.
 
 ## Frontend (Tailwind CSS)
 

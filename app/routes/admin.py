@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlmodel import Session
 
-from app.db import get_session
+from app.db import commit_with_retry, get_session
 from app.deps import ordered_players, require_admin, touch
 from app.models import Campaign, DaySlot, GameSession, SessionStatus
 from app.services.availability import load_availability
@@ -212,19 +212,21 @@ def save_session(
     the_day, the_slot = _parse_cell(session, campaign, day, slot)
     try:
         the_status = SessionStatus(status)
-        upsert_session(
+        commit_with_retry(
             session,
-            campaign,
-            day=the_day,
-            slot=the_slot,
-            start_local=start_local,
-            duration_hours=duration_hours,
-            status=the_status,
-            note=note,
+            lambda: upsert_session(
+                session,
+                campaign,
+                day=the_day,
+                slot=the_slot,
+                start_local=start_local,
+                duration_hours=duration_hours,
+                status=the_status,
+                note=note,
+            ),
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    session.commit()
     return _back(campaign, start, "#sessions")
 
 

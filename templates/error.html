@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}That didn't work &middot; When Do We Roll{% endblock %}
+{% block main_class %}max-w-xl mx-auto px-4 py-16{% endblock %}
+{% block content %}
+<section aria-labelledby="error-heading">
+  <h1 id="error-heading" class="heading text-2xl text-ink">That didn&apos;t work</h1>
+  <p class="notice mt-4">{{ message }}</p>
+  <p class="mt-6">
+    <a href="{{ back_url }}" class="btn px-4 py-2" onclick="if (history.length > 1) { history.back(); return false; }">Go back</a>
+  </p>
+</section>
+{% endblock %}

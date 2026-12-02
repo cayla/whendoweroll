@@ -42,14 +42,14 @@ def parse_player_names(raw: str) -> list[str]:
 
 
 def add_player(session: Session, campaign: Campaign, name: str) -> Player:
-    count = len(ordered_players(session, campaign))
-    if count >= MAX_PLAYERS:
+    existing = ordered_players(session, campaign)
+    if len(existing) >= MAX_PLAYERS:
         raise CampaignError(f"At most {MAX_PLAYERS} players")
     player = Player(
         campaign_id=campaign.id,  # type: ignore[arg-type]
         name=clean_name(name, "Player name"),
         token=new_player_token(session, campaign.id),  # type: ignore[arg-type]
-        sort_order=count,
+        sort_order=max((p.sort_order for p in existing), default=-1) + 1,
     )
     session.add(player)
     session.flush()

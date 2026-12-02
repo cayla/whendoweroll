@@ -1,8 +1,11 @@
 """FastAPI application entrypoint."""
 
 from contextlib import asynccontextmanager
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -37,6 +40,37 @@ async def not_found_page(request: Request, _exc: StarletteHTTPException) -> obje
         {},
         status_code=404,
     )
+
+
+def _back_url(request: Request) -> str:
+    """Where "Go back" should point: the same-site page the form was on, else home."""
+    ref = urlsplit(request.headers.get("referer", ""))
+    if ref.netloc and ref.netloc == request.url.netloc and ref.path.startswith("/"):
+        return ref.path + (f"?{ref.query}" if ref.query else "")
+    return "/"
+
+
+def _form_error(request: Request, message: str, status_code: int) -> object:
+    """Readable error for a rejected form. htmx requests get JSON; page-helpers.js shows it as a toast."""
+    if request.headers.get("HX-Request"):
+        return JSONResponse({"detail": message}, status_code=status_code)
+    return templates.TemplateResponse(
+        request, "error.html", {"message": message, "back_url": _back_url(request)}, status_code=status_code
+    )
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_error_page(request: Request, exc: StarletteHTTPException) -> object:
+    if exc.status_code == 404:
+        return await not_found_page(request, exc)
+    if 400 <= exc.status_code < 500:
+        return _form_error(request, str(exc.detail), exc.status_code)
+    return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_page(request: Request, _exc: RequestValidationError) -> object:
+    return _form_error(request, "Some of that form was missing or didn't make sense. Check it and try again.", 422)
 
 
 if STATIC_DIR.exists():

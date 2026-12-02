@@ -80,6 +80,7 @@ class BlockRule(SQLModel, table=True):
     """
 
     __tablename__ = "block_rule"
+    __table_args__ = (UniqueConstraint("player_id", "weekdays", "weeks", "slots", name="uq_rule_player_dims"),)
 
     id: int | None = Field(default=None, primary_key=True)
     player_id: int = Field(foreign_key="player.id", index=True)

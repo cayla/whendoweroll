@@ -1,16 +1,43 @@
 {
   "format": "whendoweroll-campaign",
   "version": 2,
-  "exported_at": "2026-12-02T14:12:08.547227+00:00",
+  "exported_at": "2026-12-02T12:00:00+00:00",
   "campaign": {
     "name": "Trouble with the Gazebo",
     "timezone": "America/New_York",
-    "default_session_hours": 4.0
+    "default_session_hours": 3.0
   },
+  "slots": [
+    {
+      "label": "Morning",
+      "start": "09:00",
+      "end": "12:00"
+    },
+    {
+      "label": "Afternoon",
+      "start": "12:00",
+      "end": "15:00"
+    },
+    {
+      "label": "Late day",
+      "start": "15:00",
+      "end": "18:00"
+    },
+    {
+      "label": "Evening",
+      "start": "18:00",
+      "end": "22:00"
+    },
+    {
+      "label": "Night",
+      "start": "22:00",
+      "end": "00:00"
+    }
+  ],
   "players": [
     {
       "name": "Alice",
-      "responded_at": "2026-12-02T14:11:39.238850+00:00",
+      "responded_at": "2026-12-02T15:15:54.879356+00:00",
       "rules": [
         {
           "weekdays": [
@@ -22,8 +49,9 @@
           ],
           "weeks": [],
           "slots": [
-            "morning",
-            "afternoon"
+            "Morning",
+            "Afternoon",
+            "Late day"
           ]
         },
         {
@@ -36,26 +64,21 @@
       ],
       "overrides": [
         {
-          "day": "2026-12-10",
-          "slot": "evening",
+          "day": "2027-01-14",
+          "slot": "Evening",
           "blocked": false
-        },
-        {
-          "day": "2026-12-12",
-          "slot": "evening",
-          "blocked": true
         }
       ]
     },
     {
       "name": "Bob",
-      "responded_at": "2026-12-02T14:11:39.246693+00:00",
+      "responded_at": "2026-12-02T15:15:54.882586+00:00",
       "rules": [
         {
           "weekdays": [],
           "weeks": [],
           "slots": [
-            "morning"
+            "Morning"
           ]
         },
         {
@@ -65,8 +88,8 @@
           ],
           "weeks": [],
           "slots": [
-            "evening",
-            "late"
+            "Evening",
+            "Night"
           ]
         }
       ],
@@ -74,36 +97,15 @@
     },
     {
       "name": "Cayla",
-      "responded_at": "2026-12-02T14:11:39.253214+00:00",
+      "responded_at": "2026-12-02T15:15:54.883207+00:00",
       "rules": [
-        {
-          "weekdays": [
-            1,
-            2,
-            3,
-            4,
-            5
-          ],
-          "weeks": [],
-          "slots": [
-            "morning",
-            "afternoon"
-          ]
-        },
         {
           "weekdays": [],
           "weeks": [
             2
           ],
           "slots": []
-        }
-      ],
-      "overrides": []
-    },
-    {
-      "name": "Dev",
-      "responded_at": "2026-12-02T14:11:39.259239+00:00",
-      "rules": [
+        },
         {
           "weekdays": [
             1,
@@ -114,19 +116,33 @@
           ],
           "weeks": [],
           "slots": [
-            "morning",
-            "afternoon"
-          ]
-        },
-        {
-          "weekdays": [],
-          "weeks": [],
-          "slots": [
-            "late"
+            "Morning",
+            "Afternoon",
+            "Late day"
           ]
         }
       ],
       "overrides": []
+    },
+    {
+      "name": "Dev",
+      "responded_at": "2026-12-02T15:15:54.883735+00:00",
+      "rules": [
+        {
+          "weekdays": [],
+          "weeks": [],
+          "slots": [
+            "Night"
+          ]
+        }
+      ],
+      "overrides": [
+        {
+          "day": "2027-01-19",
+          "slot": "Evening",
+          "blocked": true
+        }
+      ]
     },
     {
       "name": "Emery",
@@ -137,20 +153,20 @@
   ],
   "sessions": [
     {
-      "day": "2026-12-08",
-      "slot": "evening",
+      "day": "2027-01-12",
+      "slot": "Evening",
       "start_local": "18:30",
-      "duration_hours": 4.0,
+      "duration_hours": 3.0,
       "status": "locked",
-      "note": "Session 12"
+      "note": ""
     },
     {
-      "day": "2026-12-15",
-      "slot": "evening",
+      "day": "2027-01-26",
+      "slot": "Evening",
       "start_local": "18:30",
-      "duration_hours": 4.0,
+      "duration_hours": 3.0,
       "status": "tentative",
-      "note": ""
+      "note": "OK that Dev is out"
     }
   ]
 }

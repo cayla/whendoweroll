@@ -1,4 +1,4 @@
-{% from "fragments/cal_macros.html" import weekday_header, day_classes, session_classes, session_mark, paging_nav, slot_key, slot_title %}
+{% from "fragments/cal_macros.html" import weekday_header, day_classes, session_classes, session_mark, paging_nav, slot_key, slot_title, skip_grid %}
 <div id="planner" class="space-y-8">
   {% if not player.first_saved_at %}
   <div class="notice notice-brand flex flex-wrap items-center justify-between gap-3">
@@ -91,6 +91,7 @@
       <span><span class="cal-slot sess-tentative"></span>Tentative session</span>
       <span><span class="cal-slot sess-locked"></span>Locked session</span>
     </div>
+    {{ skip_grid("after-player-grid") }}
     <form method="post" action="{{ base }}/cell" hx-post="{{ base }}/cell" hx-target="#planner" hx-swap="outerHTML">
       <input type="hidden" name="start" value="{{ page.start.isoformat() }}">
       <div class="cal">
@@ -114,5 +115,6 @@
         {% endfor %}
       </div>
     </form>
+    <span id="after-player-grid" tabindex="-1"></span>
   </section>
 </div>

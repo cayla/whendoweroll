@@ -65,6 +65,7 @@
        class="text-brand-fg hover:text-brand-fg-hover underline">Report it on GitHub</a>.
   </p>
 </footer>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 <script src="{{ url_for('static', path='js/theme-ui.js') }}?v={{ static_version }}"></script>
 <script src="{{ url_for('static', path='js/page-helpers.js') }}?v={{ static_version }}"></script>
 {% block page_scripts %}{% endblock %}

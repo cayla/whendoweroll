@@ -1,5 +1,6 @@
 """Player page: block the times that never work, then fine-tune single days."""
 
+from collections.abc import Callable
 from datetime import date
 from typing import Any
 
@@ -7,7 +8,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlmodel import Session, select
 
-from app.db import get_session
+from app.db import commit_with_retry, get_session
 from app.deps import require_player, touch
 from app.models import BlockRule, Campaign, Player
 from app.services.availability import RuleSpec, add_rule, load_availability, mark_responded, presets, toggle_cell
@@ -66,9 +67,14 @@ def _render_planner(request: Request, ctx: dict[str, Any]) -> HTMLResponse:
 
 
 def _after_change(
-    request: Request, session: Session, campaign: Campaign, player: Player, start_raw: str | None
+    request: Request,
+    session: Session,
+    campaign: Campaign,
+    player: Player,
+    start_raw: str | None,
+    mutate: Callable[[], object],
 ) -> Response:
-    session.commit()
+    commit_with_retry(session, mutate)
     session.refresh(player)
     if request.headers.get("HX-Request"):
         return _render_planner(request, _planner_context(request, session, campaign, player, start_raw))
@@ -115,8 +121,9 @@ def toggle_cell_route(
         raise HTTPException(status_code=400, detail="Bad day or time slot")
     if the_day < today_in(campaign.timezone):
         raise HTTPException(status_code=400, detail="That day has already passed")
-    toggle_cell(session, player, the_day, slot_id)
-    return _after_change(request, session, campaign, player, start)
+    return _after_change(
+        request, session, campaign, player, start, lambda: toggle_cell(session, player, the_day, slot_id)
+    )
 
 
 @router.post("/rules", response_model=None)
@@ -144,8 +151,7 @@ def add_rule_route(
             spec = RuleSpec(weekdays=spec.weekdays, weeks=spec.weeks)
     if spec.is_empty:
         raise HTTPException(status_code=400, detail="Pick at least one day, week, or time of day")
-    add_rule(session, player, spec)
-    return _after_change(request, session, campaign, player, start)
+    return _after_change(request, session, campaign, player, start, lambda: add_rule(session, player, spec))
 
 
 @router.post("/rules/{rule_id}/delete", response_model=None)
@@ -161,8 +167,7 @@ def delete_rule_route(
     rule = session.get(BlockRule, rule_id)
     if rule is None or rule.player_id != player.id:
         raise HTTPException(status_code=404, detail="Rule not found")
-    session.delete(rule)
-    return _after_change(request, session, campaign, player, start)
+    return _after_change(request, session, campaign, player, start, lambda: session.delete(rule))
 
 
 @router.post("/done", response_model=None)
@@ -175,6 +180,9 @@ def mark_done_route(
 ) -> Response:
     """For players who are free whenever: counts them as responded without blocking anything."""
     campaign, player = require_player(session, public_id, token)
-    mark_responded(player)
-    session.add(player)
-    return _after_change(request, session, campaign, player, start)
+
+    def mutate() -> None:
+        mark_responded(player)
+        session.add(player)
+
+    return _after_change(request, session, campaign, player, start, mutate)

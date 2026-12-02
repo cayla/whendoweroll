@@ -95,6 +95,24 @@
     el.addEventListener("toggle", save);
   });
 
+  // htmx errors (e.g. a rejected rule): show the server's message instead of failing silently.
+  var toast = document.getElementById("toast");
+  var toastTimer = null;
+  document.body.addEventListener("htmx:responseError", function (e) {
+    if (!toast) return;
+    var message = "Something went wrong. Try again.";
+    try {
+      var body = JSON.parse(e.detail.xhr.responseText);
+      if (body && body.detail) message = body.detail;
+    } catch (err) {}
+    toast.textContent = message;
+    toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      toast.hidden = true;
+    }, 5000);
+  });
+
   // DM grid: open the slot dialog once htmx has loaded its body.
   var cellDialog = document.getElementById("cell-dialog");
   if (cellDialog) {
