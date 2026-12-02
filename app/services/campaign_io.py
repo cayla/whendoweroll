@@ -3,6 +3,7 @@
 from datetime import date, datetime, timedelta
 from typing import Any
 
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from app.deps import ADMIN_KEY_LEN, new_player_token, new_public_id, ordered_players, short_id
@@ -206,7 +207,7 @@ def import_campaign(session: Session, payload: Any) -> Campaign:
         return _import_campaign(session, payload)
     except CampaignError:
         raise
-    except (TypeError, ValueError, AttributeError, OverflowError) as exc:
+    except (TypeError, ValueError, AttributeError, OverflowError, IntegrityError) as exc:
         raise CampaignError(f"This backup file looks damaged or hand-edited ({exc})") from exc
 
 
@@ -244,6 +245,7 @@ def _import_campaign(session: Session, payload: Any) -> Campaign:
                 player.first_saved_at = ensure_utc(datetime.fromisoformat(raw["responded_at"]))
             except ValueError:
                 player.first_saved_at = utcnow()
+        seen_rules: set[RuleSpec] = set()
         for r in _list(raw, "rules", "player"):
             if not isinstance(r, dict):
                 continue
@@ -251,7 +253,8 @@ def _import_campaign(session: Session, payload: Any) -> Campaign:
             spec = RuleSpec.from_values(
                 _list(r, "weekdays", "rule"), _list(r, "weeks", "rule"), slot_ids, by_name.values()
             )
-            if not spec.is_empty:
+            if not spec.is_empty and spec not in seen_rules:  # hand-edited files can repeat a rule
+                seen_rules.add(spec)
                 session.add(BlockRule(player_id=player.id, **spec.to_columns()))  # type: ignore[arg-type]
         seen: set[tuple[date, int]] = set()
         for o in _list(raw, "overrides", "player"):

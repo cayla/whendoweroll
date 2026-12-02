@@ -1,6 +1,7 @@
 """Regressions for bugs found in the pre-ship review."""
 
 import json
+import re
 from datetime import date, timedelta
 
 from sqlmodel import Session, select
@@ -121,3 +122,12 @@ def test_restore_clamps_bad_session_lengths(client):
         start = next(line for line in feed.text.splitlines() if line.startswith("DTSTART:"))
         end = next(line for line in feed.text.splitlines() if line.startswith("DTEND:"))
         assert end[6:] > start[8:]  # falls back to the campaign default (3 hours)
+
+
+def test_restore_skips_repeated_rules(client):
+    r = _restore(client, _backup(players=[{"name": "A", "rules": [{"weekdays": [1, 2]}, {"weekdays": [2, 1, 9]}]}]))
+    assert r.status_code == 303
+    page = client.get(r.headers["location"]).text
+    public_id = r.headers["location"].split("/")[2]
+    player = re.search(rf"/c/{public_id}/p/\w+", page).group(0)
+    assert client.get(player).text.count('aria-label="Cancel rule: ') == 1  # one rule, not two

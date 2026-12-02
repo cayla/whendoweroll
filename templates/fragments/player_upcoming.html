@@ -1,5 +1,5 @@
 {# "On the calendar" for the player. Always rendered (even empty) so htmx responses can refresh it out-of-band. #}
-<section id="on-calendar" aria-labelledby="upcoming-heading"{% if oob %} hx-swap-oob="true"{% endif %}>
+<section id="on-calendar"{% if upcoming %} aria-labelledby="upcoming-heading"{% endif %}{% if oob %} hx-swap-oob="true"{% endif %}>
   {% if upcoming %}
   <h2 id="upcoming-heading" class="heading text-lg text-ink">On the calendar</h2>
   <ul class="mt-3 space-y-2">
