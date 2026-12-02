@@ -20,6 +20,7 @@ def test_round_trip(client):
     day = (today_in("America/New_York") + timedelta(days=3)).isoformat()
     client.post(c.player(0) + "/rules", data={"weekdays": ["4"], "weeks": ["2"], "slots": [c.slot("evening")]})
     client.post(c.player(0) + "/cell", data={"cell": f"{day}|{c.slot('morning')}"})
+    client.post(c.player(1) + "/away", data={"away_start": day, "away_end": day, "note": "Wedding"})
     client.post(
         c.admin + "/sessions",
         data={
@@ -42,7 +43,7 @@ def test_round_trip(client):
     assert data["slots"][0] == {"label": "Morning", "start": "09:00", "end": "12:00"}
     assert alice["rules"] == [{"weekdays": [4], "weeks": [2], "slots": ["Evening"]}]
     assert alice["overrides"] == [{"day": day, "slot": "Morning", "blocked": True}]
-    assert data["players"][1]["responded_at"] is None
+    assert data["players"][1]["away"] == [{"start": day, "end": day, "note": "Wedding"}]
 
     r = _restore(client, data)
     assert r.status_code == 303

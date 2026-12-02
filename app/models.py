@@ -14,8 +14,8 @@ Conventions:
     1st is a Tuesday, the 6th–12th are week 2. A month can have six rows.
   - Days are campaign-local calendar dates; the campaign timezone decides what
     "today" is and anchors locked session start times.
-  - A player's blocked slots = their ``BlockRule`` matches, with any
-    ``CellOverride`` for that exact day + slot taking precedence.
+  - A player's blocked slots = their ``BlockRule`` matches plus any ``AwayRange``
+    days, with any ``CellOverride`` for that exact day + slot taking precedence.
 """
 
 from datetime import UTC, date, datetime
@@ -87,6 +87,19 @@ class BlockRule(SQLModel, table=True):
     weekdays: str = ""  # "0,4" = Sundays and Thursdays
     weeks: str = ""  # "2" = second visual week of the month
     slots: str = ""  # DaySlot ids, "3,4"
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class AwayRange(SQLModel, table=True):
+    """ "I'm away": every slot from ``start`` to ``end`` (inclusive) is blocked, like a dated rule."""
+
+    __tablename__ = "away_range"
+
+    id: int | None = Field(default=None, primary_key=True)
+    player_id: int = Field(foreign_key="player.id", index=True)
+    start: date
+    end: date
+    note: str = ""
     created_at: datetime = Field(default_factory=utcnow)
 
 

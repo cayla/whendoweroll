@@ -1140,6 +1140,16 @@ html.dark {
   text-decoration: line-through;
 }
 
+.cal-slot.s-away {
+  background: repeating-linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--cal-tentative) 22%, var(--color-surface)) 0 4px,
+    color-mix(in srgb, var(--cal-tentative) 10%, var(--color-surface)) 4px 8px
+  );
+  color: var(--color-muted);
+  text-decoration: line-through;
+}
+
 .cal-slot.s-blocked {
   background: var(--cal-blocked);
   color: var(--cal-blocked-ink);

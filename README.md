@@ -30,7 +30,8 @@ It works the way most groups already organize: everyone says when they
    their zone differs.
 3. **Players block what never works** with plain-language rules ("No
    weekdays", "No Thursdays", "No weekday mornings in the 2nd week of the
-   month") and cancel them with one click. Then they tap single slots to
+   month") and cancel them with one click. An **I'm away** range (start and
+   end date, optional note) blocks every slot for a vacation or holiday. Then they tap single slots to
    fine-tune ("no Thursdays, but next Thursday works"). Players who are
    free whenever can just say so.
 4. **The DM sees a heat map** of how many responders are free for each slot,
@@ -61,9 +62,9 @@ Also:
 ### How a slot gets blocked
 
 Each player has standing **rules** (sets of weekdays × weeks of the month ×
-times of day; an empty set means "any") and one-off **overrides** for a single
-day and slot. An override wins; otherwise the slot is blocked if any rule
-matches. Overrides are only stored when they disagree with the rules, so
+times of day; an empty set means "any"), **away ranges** (every slot between
+two dates, inclusive), and one-off **overrides** for a single day and slot. An
+override wins; otherwise the slot is blocked if any rule or away range matches. Overrides are only stored when they disagree with the rules, so
 cancelling a rule never leaves stale rows behind.
 
 Removing a time of day deletes players' one-off blocks for it and drops it

@@ -6,7 +6,17 @@ from typing import Any
 from sqlmodel import Session, select
 
 from app.deps import ADMIN_KEY_LEN, new_player_token, new_public_id, ordered_players, short_id
-from app.models import BlockRule, Campaign, CellOverride, DaySlot, GameSession, Player, SessionStatus, utcnow
+from app.models import (
+    AwayRange,
+    BlockRule,
+    Campaign,
+    CellOverride,
+    DaySlot,
+    GameSession,
+    Player,
+    SessionStatus,
+    utcnow,
+)
 from app.services.availability import RuleSpec, delete_player_data
 from app.services.slots import SlotError, add_slot, campaign_slots, create_default_slots
 from app.services.timeutil import is_valid_timezone, parse_hhmm
@@ -107,6 +117,7 @@ def export_campaign(session: Session, campaign: Campaign) -> dict[str, Any]:
         overrides = session.exec(
             select(CellOverride).where(CellOverride.player_id == p.id).order_by(CellOverride.day, CellOverride.slot_id)
         ).all()
+        aways = session.exec(select(AwayRange).where(AwayRange.player_id == p.id).order_by(AwayRange.start)).all()
         players_out.append(
             {
                 "name": p.name,
@@ -124,6 +135,7 @@ def export_campaign(session: Session, campaign: Campaign) -> dict[str, Any]:
                     for o in overrides
                     if o.slot_id in name_of
                 ],
+                "away": [{"start": a.start.isoformat(), "end": a.end.isoformat(), "note": a.note} for a in aways],
             }
         )
     sessions = session.exec(
@@ -226,6 +238,12 @@ def import_campaign(session: Session, payload: Any) -> Campaign:
                 continue
             seen.add(key)
             session.add(CellOverride(player_id=player.id, day=key[0], slot_id=key[1], blocked=bool(o.get("blocked"))))  # type: ignore[arg-type]
+        for a in raw.get("away") or []:
+            first, last = _day(_req(a, "start", str, "away")), _day(_req(a, "end", str, "away"))
+            if last < first:
+                raise CampaignError(f"Away range ends before it starts: {first} – {last}")
+            note = str(a.get("note") or "")[:60]
+            session.add(AwayRange(player_id=player.id, start=first, end=last, note=note))  # type: ignore[arg-type]
 
     seen_sessions: set[tuple[date, int]] = set()
     for s in payload.get("sessions") or []:

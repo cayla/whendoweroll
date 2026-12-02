@@ -74,6 +74,39 @@
     </details>
   </section>
 
+  <section aria-labelledby="away-heading">
+    <h2 id="away-heading" class="heading text-lg text-ink">I&apos;m away</h2>
+    <p class="mt-1 text-sm text-muted">Vacation, holidays, crunch at work &mdash; block every time of day between two dates.</p>
+    {% if aways %}
+    <ul class="mt-3 flex flex-wrap gap-2" aria-label="Your times away">
+      {% for away_id, label in aways %}
+      <li class="rule-chip">
+        <span>{{ label }}</span>
+        <form method="post" action="{{ base }}/away/{{ away_id }}/delete"
+              hx-post="{{ base }}/away/{{ away_id }}/delete" hx-target="#planner" hx-swap="outerHTML">
+          <input type="hidden" name="start" value="{{ page.start.isoformat() }}">
+          <button type="submit" aria-label="Cancel: {{ label }}" title="Cancel">&times;</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    <form method="post" action="{{ base }}/away" hx-post="{{ base }}/away" hx-target="#planner" hx-swap="outerHTML"
+          class="mt-3 flex flex-wrap items-end gap-2">
+      <input type="hidden" name="start" value="{{ page.start.isoformat() }}">
+      <label class="text-xs text-muted">From
+        <input type="date" name="away_start" required min="{{ today.isoformat() }}" class="form-field !mt-0.5 w-40 text-sm">
+      </label>
+      <label class="text-xs text-muted">Through
+        <input type="date" name="away_end" required min="{{ today.isoformat() }}" class="form-field !mt-0.5 w-40 text-sm">
+      </label>
+      <label class="text-xs text-muted">Note <span class="font-normal">(optional)</span>
+        <input name="note" maxlength="60" placeholder="Holidays" class="form-field !mt-0.5 w-36 text-sm">
+      </label>
+      <button type="submit" class="btn text-xs mb-1.5">Add time away</button>
+    </form>
+  </section>
+
   <section aria-labelledby="grid-heading" class="space-y-3">
     <div>
       <h2 id="grid-heading" class="heading text-lg text-ink">Fine-tune</h2>
@@ -86,8 +119,9 @@
     <div class="cal-legend" aria-hidden="true">
       <span><span class="cal-slot s-free"></span>Free</span>
       <span><span class="cal-slot s-rule"></span>Blocked by a rule</span>
+      <span><span class="cal-slot s-away"></span>Away</span>
       <span><span class="cal-slot s-blocked"></span>Blocked this once</span>
-      <span><span class="cal-slot s-exception"></span>Open despite a rule</span>
+      <span><span class="cal-slot s-exception"></span>Open anyway</span>
       <span><span class="cal-slot sess-tentative"></span>Tentative session</span>
       <span><span class="cal-slot sess-locked"></span>Locked session</span>
     </div>

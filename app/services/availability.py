@@ -5,7 +5,7 @@ from datetime import date
 
 from sqlmodel import Session, col, select
 
-from app.models import BlockRule, CellOverride, DaySlot, Player, utcnow
+from app.models import AwayRange, BlockRule, CellOverride, DaySlot, Player, utcnow
 from app.services.timeutil import sunday_index, week_of_month
 
 WEEKDAY_NAMES = ("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
@@ -132,16 +132,22 @@ def presets(slots: list[DaySlot]) -> dict[str, tuple[str, RuleSpec]]:
 FREE = "free"  # nothing blocks it
 RULE = "rule"  # blocked by a standing rule
 BLOCKED = "blocked"  # blocked by a one-off tap
-EXCEPTION = "exception"  # a rule would block it, but the player opened it up
+EXCEPTION = "exception"  # a rule or time away would block it, but the player opened it up
+AWAY = "away"  # inside one of the player's "I'm away" ranges
 
 
 @dataclass
 class PlayerAvailability:
     rules: list[RuleSpec] = field(default_factory=list)
     overrides: dict[tuple[date, int], bool] = field(default_factory=dict)
+    away: list[tuple[date, date]] = field(default_factory=list)  # inclusive (start, end)
+
+    def is_away(self, day: date) -> bool:
+        return any(start <= day <= end for start, end in self.away)
 
     def rule_blocked(self, day: date, slot: int) -> bool:
-        return any(r.matches(day, slot) for r in self.rules)
+        """Blocked by standing rules or time away, ignoring one-off overrides."""
+        return self.is_away(day) or any(r.matches(day, slot) for r in self.rules)
 
     def is_blocked(self, day: date, slot: int) -> bool:
         override = self.overrides.get((day, slot))
@@ -152,11 +158,13 @@ class PlayerAvailability:
     def state(self, day: date, slot: int) -> str:
         override = self.overrides.get((day, slot))
         ruled = self.rule_blocked(day, slot)
-        if override is True:
-            return RULE if ruled else BLOCKED
         if override is False:
             return EXCEPTION if ruled else FREE
-        return RULE if ruled else FREE
+        if override is True and not ruled:
+            return BLOCKED
+        if not ruled:
+            return FREE
+        return AWAY if self.is_away(day) else RULE
 
 
 def load_availability(session: Session, player_ids: list[int]) -> dict[int, PlayerAvailability]:
@@ -167,6 +175,8 @@ def load_availability(session: Session, player_ids: list[int]) -> dict[int, Play
         out[rule.player_id].rules.append(RuleSpec.from_row(rule))
     for ov in session.exec(select(CellOverride).where(col(CellOverride.player_id).in_(player_ids))):
         out[ov.player_id].overrides[(ov.day, ov.slot_id)] = ov.blocked
+    for away in session.exec(select(AwayRange).where(col(AwayRange.player_id).in_(player_ids))):
+        out[away.player_id].away.append((away.start, away.end))
     return out
 
 
@@ -230,3 +240,40 @@ def delete_player_data(session: Session, player_id: int) -> None:
         session.delete(rule)
     for ov in session.exec(select(CellOverride).where(CellOverride.player_id == player_id)):
         session.delete(ov)
+    for away in session.exec(select(AwayRange).where(AwayRange.player_id == player_id)):
+        session.delete(away)
+
+
+MAX_AWAY_DAYS = 366
+MAX_AWAY_RANGES = 20
+
+
+class AwayError(ValueError):
+    """User-facing validation problem."""
+
+
+def describe_away(away: AwayRange) -> str:
+    """``Away Dec 20 – Jan 2 · Holidays`` (single days read ``Away Dec 20``)."""
+
+    def d(x: date) -> str:
+        return x.strftime("%b ") + str(x.day)
+
+    text = f"Away {d(away.start)}" if away.start == away.end else f"Away {d(away.start)} – {d(away.end)}"
+    return f"{text} · {away.note}" if away.note else text
+
+
+def add_away(session: Session, player: Player, start: date, end: date, note: str, today: date) -> AwayRange:
+    if end < start:
+        raise AwayError("The end date is before the start date")
+    if end < today:
+        raise AwayError("That range is already over")
+    if (end - start).days + 1 > MAX_AWAY_DAYS:
+        raise AwayError("Time away can be at most a year at a time")
+    current = session.exec(select(AwayRange).where(AwayRange.player_id == player.id, AwayRange.end >= today)).all()
+    if len(current) >= MAX_AWAY_RANGES:
+        raise AwayError(f"At most {MAX_AWAY_RANGES} upcoming times away")
+    away = AwayRange(player_id=player.id, start=start, end=end, note=" ".join(note.split())[:60])  # type: ignore[arg-type]
+    session.add(away)
+    mark_responded(player)
+    session.add(player)
+    return away

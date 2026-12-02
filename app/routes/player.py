@@ -10,8 +10,18 @@ from sqlmodel import Session, select
 
 from app.db import commit_with_retry, get_session
 from app.deps import require_player, touch
-from app.models import BlockRule, Campaign, Player
-from app.services.availability import RuleSpec, add_rule, load_availability, mark_responded, presets, toggle_cell
+from app.models import AwayRange, BlockRule, Campaign, Player
+from app.services.availability import (
+    AwayError,
+    RuleSpec,
+    add_away,
+    add_rule,
+    describe_away,
+    load_availability,
+    mark_responded,
+    presets,
+    toggle_cell,
+)
 from app.services.grid import GridContext, player_cell, player_grid
 from app.services.sessions import describe_session, sessions_in_range, upcoming_sessions
 from app.services.slots import campaign_slots, get_slot, span_text
@@ -35,6 +45,11 @@ def _planner_context(
     avail = load_availability(session, [player.id])[player.id]  # type: ignore[index]
     sessions = sessions_in_range(session, campaign, page["start"], page["end"])
     rules = session.exec(select(BlockRule).where(BlockRule.player_id == player.id).order_by(BlockRule.id)).all()
+    aways = session.exec(
+        select(AwayRange)
+        .where(AwayRange.player_id == player.id, AwayRange.end >= today)
+        .order_by(AwayRange.start, AwayRange.id)
+    ).all()
     viewer_tz = viewer_timezone(request)
     slots = campaign_slots(session, campaign)
     slot_by_id = {sl.id: sl for sl in slots}
@@ -56,6 +71,8 @@ def _planner_context(
         "slots": slots,
         "slot_spans": [(sl, span_text(sl, today, campaign.timezone, viewer_tz)) for sl in slots],
         "rules": [(r.id, RuleSpec.from_row(r).describe(slots)) for r in rules],
+        "aways": [(a.id, describe_away(a)) for a in aways],
+        "today": today,
         "presets": [(key, label) for key, (label, _spec) in presets(slots).items()],
         "upcoming": upcoming,
         "viewer_tz": viewer_tz,
@@ -187,6 +204,55 @@ def delete_rule_route(
     if rule is None or rule.player_id != player.id:
         raise HTTPException(status_code=404, detail="Rule not found")
     return _after_change(request, session, campaign, player, start, lambda: session.delete(rule))
+
+
+@router.post("/away", response_model=None)
+def add_away_route(
+    public_id: str,
+    token: str,
+    request: Request,
+    away_start: str = Form(""),
+    away_end: str = Form(""),
+    note: str = Form(""),
+    start: str | None = Form(None),
+    session: Session = Depends(get_session),
+) -> Response:
+    """ "I'm away": block every slot from ``away_start`` to ``away_end`` inclusive."""
+    campaign, player = require_player(session, public_id, token)
+    try:
+        first = date.fromisoformat(away_start)
+        last = date.fromisoformat(away_end) if away_end else first
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Pick the dates you're away") from None
+    today = today_in(campaign.timezone)
+    try:
+        return _after_change(
+            request,
+            session,
+            campaign,
+            player,
+            start,
+            lambda: add_away(session, player, first, last, note, today),
+        )
+    except AwayError as exc:
+        session.rollback()
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.post("/away/{away_id}/delete", response_model=None)
+def delete_away_route(
+    public_id: str,
+    token: str,
+    away_id: int,
+    request: Request,
+    start: str | None = Form(None),
+    session: Session = Depends(get_session),
+) -> Response:
+    campaign, player = require_player(session, public_id, token)
+    away = session.get(AwayRange, away_id)
+    if away is None or away.player_id != player.id:
+        raise HTTPException(status_code=404, detail="Not found")
+    return _after_change(request, session, campaign, player, start, lambda: session.delete(away))
 
 
 @router.post("/done", response_model=None)

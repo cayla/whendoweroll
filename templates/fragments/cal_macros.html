@@ -60,7 +60,7 @@
 
 {# One tappable slot on the player grid. It posts on its own and swaps only itself. #}
 {% macro player_slot_button(c, base, disabled=False) -%}
-{% set blocked = c.state in ('rule', 'blocked') %}
+{% set blocked = c.state in ('rule', 'blocked', 'away') %}
 <button type="submit" name="cell" value="{{ c.day.isoformat() }}|{{ c.slot.id }}"
         hx-post="{{ base }}/cell" hx-target="this" hx-swap="outerHTML"
         class="cal-slot s-{{ c.state }}{{ session_classes(c) }}"

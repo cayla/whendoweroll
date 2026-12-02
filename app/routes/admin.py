@@ -158,7 +158,9 @@ def cell_detail(
     players = ordered_players(session, campaign)
     avail = load_availability(session, [p.id for p in players])  # type: ignore[misc]
     responded = [p for p in players if p.first_saved_at]
-    out = [p.name for p in responded if avail[p.id].is_blocked(the_day, the_slot.id)]  # type: ignore[index]
+    out_players = [p for p in responded if avail[p.id].is_blocked(the_day, the_slot.id)]  # type: ignore[index]
+    out = [p.name for p in out_players]
+    out_labels = [f"{p.name} (away)" if avail[p.id].is_away(the_day) else p.name for p in out_players]  # type: ignore[index]
     free = [p.name for p in responded if p.name not in out]
     waiting = [p.name for p in players if not p.first_saved_at]
     existing = sessions_in_range(session, campaign, the_day, the_day).get((the_day, the_slot.id))
@@ -172,7 +174,7 @@ def cell_detail(
             "slot": the_slot,
             "span": span_text(the_slot, the_day, campaign.timezone, viewer_timezone(request)),
             "start": start,
-            "out": out,
+            "out": out_labels,
             "free": free,
             "waiting": waiting,
             "existing": existing,
