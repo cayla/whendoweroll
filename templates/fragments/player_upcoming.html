@@ -1,0 +1,17 @@
+{# "On the calendar" for the player. Always rendered (even empty) so htmx responses can refresh it out-of-band. #}
+<section id="on-calendar"{% if upcoming %} aria-labelledby="upcoming-heading"{% endif %}{% if oob %} hx-swap-oob="true"{% endif %}>
+  {% if upcoming %}
+  <h2 id="upcoming-heading" class="heading text-lg text-ink">On the calendar</h2>
+  <ul class="mt-3 space-y-2">
+    {% for u in upcoming %}
+    <li class="flex flex-wrap items-center gap-2 text-sm">
+      <span class="badge badge-{{ u.session.status }}">{{ 'Locked in' if u.session.status == 'locked' else 'Tentative' }}</span>
+      <span class="font-medium text-ink">{{ u.when }}</span>
+      <span class="text-muted">{{ u.slot }}</span>
+      {% if u.blocked %}<span class="badge badge-warn">You've blocked this</span>{% endif %}
+      {% if u.session.note %}<span class="text-muted">&middot; {{ u.session.note }}</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+</section>

@@ -1,82 +1,24 @@
 {% extends "base.html" %}
-{% block title %}{{ player.display_name }} &middot; {{ campaign.name }}{% endblock %}
+{% from "fragments/cal_macros.html" import tz_notice %}
+{% block title %}{{ player.name }} &middot; {{ campaign.name }}{% endblock %}
+{% block header_center %}{{ campaign.name }}{% endblock %}
 
 {% block content %}
-<div class="player-page">
-<div class="page-intro mb-6">
-  <div class="min-w-0">
-    <h1 class="heading text-3xl text-brand-fg mb-4">Player: {{ player.display_name }}</h1>
-    <p class="text-sm mb-4">
-      This URL is your private edit link. Treat it like a password and do not share it publicly.
-    </p>
-    <p class="text-lg text-muted">{{ campaign.name }}</p>
-    <div class="mt-3 flex flex-wrap items-center gap-2">
-      <a href="/c/{{ campaign.public_id }}" class="btn-secondary px-3 py-1.5 text-sm">
-        View Public Campaign page
-      </a>
-      {% with gcal_modal_prefix="player" %}
-        {% include "fragments/gcal_consensus_modal.html" %}
-      {% endwith %}
-    </div>
-    <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
-      <span class="text-sm font-medium text-muted">Display times in</span>
-      {% with tz_prefix="player", tz_submit_url=("/c/" ~ campaign.public_id ~ "/p/" ~ token ~ "/viewer-timezone"), campaign_timezone=campaign.timezone %}
-        {% include "fragments/viewer_tz_modal.html" %}
-      {% endwith %}
-    </div>
+<div class="space-y-8">
+  {# Greeting on the left, "On the calendar" floated to the right on wide screens. #}
+  <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+    <header>
+      <h1 class="heading text-3xl text-brand-fg">Hi, {{ player.name }}</h1>
+      <p class="mt-2 text-muted max-w-2xl">
+        Block out the times that never work for you. Anything you leave open counts as free.
+        Start with the broad strokes, then tap single days to fine-tune.
+      </p>
+      {{ tz_notice(campaign) }}
+    </header>
+
+    {% include "fragments/player_upcoming.html" %}
   </div>
-</div>
 
-<nav class="player-subnav" aria-label="Page sections">
-  <a href="#availability">Availability</a>
-  <a href="#exceptions">Exceptions</a>
-</nav>
-
-<section id="availability" class="player-anchor-target bg-surface border border-line rounded-lg p-6 shadow-sm mb-6">
-  <h2 class="heading text-lg mb-3">Availability</h2>
-  <p class="text-sm text-muted mb-4">
-    Mark which times generally work for you. Changes save as soon as you click!
-  </p>
-  {% if not slots %}
-  <p class="text-sm text-muted italic">No times have been added yet. Ask your organizer to add session options on the admin dashboard.</p>
-  {% else %}
-  <p class="text-sm text-muted mb-4">{{ campaign|player_tempo }}</p>
-  <div class="overflow-x-auto rounded-lg border border-line -mx-2 sm:mx-0">
-    <table class="player-avail-table w-full min-w-[min(100%,36rem)] border-collapse text-sm">
-      <caption class="sr-only">Your availability for each scheduled time</caption>
-      <thead class="text-left bg-elevated text-xs font-medium uppercase tracking-wide text-muted">
-        <tr>
-          <th scope="col" class="py-2.5 pl-3 pr-2 font-medium align-middle whitespace-nowrap">Kind</th>
-          <th scope="col" class="py-2.5 px-2 font-medium align-middle">Time</th>
-          <th scope="col" class="py-2.5 pr-3 pl-2 font-medium align-middle">Status</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for slot in slots %}
-          {% with current = availability.get(slot.id), can_make_pair = slot_can_make_pairs.get(slot.id) %}
-            {% include "fragments/avail_row.html" %}
-          {% endwith %}
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% endif %}
-</section>
-
-<section id="exceptions" class="player-exceptions-section player-anchor-target bg-surface border border-line rounded-lg p-6 shadow-sm mb-6" aria-labelledby="player-exceptions-heading">
-  {% if not has_recurring %}<h2 id="player-exceptions-heading" class="heading text-lg mb-4">Exceptions</h2>{% endif %}
-  <div
-    id="player-recurring-exceptions"
-    class="player-exceptions-root"
-    {% if has_recurring %}
-    data-hx-get="/c/{{ campaign.public_id }}/p/{{ token }}/_recurring-exceptions"
-    data-hx-trigger="refreshExceptions from:body"
-    data-hx-swap="innerHTML"
-    {% endif %}
-  >{%- include "fragments/player_recurring_exceptions_inner.html" -%}</div>
-</section>
-
-<script src="{{ url_for('static', path='js/player-bulk-dropdown.js') }}?v={{ static_version }}"></script>
-<script src="{{ url_for('static', path='js/viewer-tz-cookie.js') }}?v={{ static_version }}"></script>
+  {% include "fragments/player_planner.html" %}
 </div>
 {% endblock %}

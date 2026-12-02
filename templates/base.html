@@ -16,24 +16,37 @@
 </head>
 <body class="min-h-screen bg-canvas text-ink antialiased">
 <header class="border-b border-[color:var(--color-header-border)] bg-[color:var(--color-header-bg)] text-[color:var(--color-header-ink)] sticky top-0 z-10">
-  <div class="max-w-5xl mx-auto px-4 py-5 flex items-center justify-between gap-3 min-w-0">
-    <a href="/" class="site-logo text-3xl shrink-0 transition-colors text-[color:var(--color-header-logo)] hover:text-[color:var(--color-header-logo-hover)]">When Do We Roll</a>
-    <div class="flex items-center justify-end gap-2 min-w-0 text-right">
-      <div class="flex items-center gap-2 shrink-0">
-        <label for="theme-select" class="sr-only">Color theme</label>
-        <select id="theme-select" name="theme"
-                class="max-w-[10rem] rounded-md border border-line text-xs font-medium shadow-sm focus:outline-none"
-                title="Light, dark, or match system setting"
-                aria-describedby="theme-select-hint">
-          <option value="light">Light</option>
-          <option value="dark">Dark</option>
-          <option value="system">Auto</option>
+  <div class="site-header max-w-5xl mx-auto px-4 py-4 sm:py-5">
+    <a href="/" class="site-header-logo site-logo text-2xl sm:text-3xl transition-colors text-[color:var(--color-header-logo)] hover:text-[color:var(--color-header-logo-hover)]">When Do We Roll</a>
+    <p class="site-header-center m-0 text-sm font-medium truncate text-[color:var(--color-header-ink)]">{% block header_center %}{% endblock %}</p>
+    <div class="site-header-controls flex items-center justify-end gap-2">
+      {% if campaign is defined %}
+      <form method="post" action="/viewer-timezone" class="m-0">
+        <input type="hidden" name="next" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
+        <label for="viewer-tz-select" class="sr-only">Your timezone</label>
+        <select id="viewer-tz-select" name="timezone" class="header-select max-w-[8.5rem] rounded-md border text-xs font-medium shadow-sm"
+                title="Your timezone. Campaign runs on {{ campaign.timezone | pretty_tz }}."
+                data-viewer-tz-select data-tz-fill="grouped">
+          {# Only the current choice is sent; page-helpers.js adds the rest from the browser's own list. #}
+          {% set tz_manual = viewer_timezone_is_manual(request) %}
+          <option value="auto" data-auto-option data-keep {% if not tz_manual %}selected{% endif %}>Auto{% if viewer_tz and not tz_manual %} &middot; {{ viewer_tz.split('/')[-1] | pretty_tz }}{% endif %}</option>
+          {% if tz_manual and viewer_tz %}
+          <option value="{{ viewer_tz }}" selected>{{ viewer_tz.split('/')[-1] | pretty_tz }}</option>
+          {% endif %}
         </select>
-        <span id="theme-select-hint" class="sr-only">Auto follows your device light or dark mode.</span>
-      </div>
-      {% block header_right %}
-      <span class="text-xs truncate max-w-[min(72vw,28rem)] text-[color:var(--color-header-muted)]">{% block subtitle %}{% endblock %}</span>
-      {% endblock %}
+        <noscript><button type="submit" class="text-xs underline">Set</button></noscript>
+      </form>
+      {% endif %}
+      <label for="theme-select" class="sr-only">Color theme</label>
+      <select id="theme-select" name="theme"
+              class="header-select max-w-[10rem] rounded-md border text-xs font-medium shadow-sm focus:outline-none"
+              title="Light, dark, or match system setting"
+              aria-describedby="theme-select-hint">
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+        <option value="system">Auto</option>
+      </select>
+      <span id="theme-select-hint" class="sr-only">Auto follows your device light or dark mode.</span>
     </div>
   </div>
 </header>
@@ -41,14 +54,16 @@
   {% block content %}{% endblock %}
 </main>
 <footer class="max-w-5xl mx-auto px-4 mt-10 pt-6 pb-8 border-t border-line text-xs text-muted text-center space-y-2">
-  <p>Links are your login. Share player URLs privately and guard your admin URL.</p>
+  <p>Links are your login. Keep your DM link to yourself.</p>
   <p>
     Something broken or confusing?
     <a href="https://github.com/cayla/whendoweroll/issues" target="_blank" rel="noopener noreferrer"
        class="text-brand-fg hover:text-brand-fg-hover underline">Report it on GitHub</a>.
   </p>
 </footer>
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 <script src="{{ url_for('static', path='js/theme-ui.js') }}?v={{ static_version }}"></script>
+<script src="{{ url_for('static', path='js/page-helpers.js') }}?v={{ static_version }}"></script>
 {% block page_scripts %}{% endblock %}
 </body>
 </html>

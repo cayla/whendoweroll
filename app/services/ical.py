@@ -1,7 +1,5 @@
 """Minimal RFC 5545 iCalendar generation (UTF-8, UTC DTSTART/DTEND)."""
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -35,19 +33,20 @@ class IcsEvent:
     start: datetime
     end: datetime
     summary: str
-    cancelled: bool = False
+    description: str = ""
+    status: str = ""  # TENTATIVE / CONFIRMED / CANCELLED
     transparent: bool = False
 
 
-def placeholder_consensus_event(public_id: str, campaign_name: str) -> IcsEvent:
-    """Shadow event for empty consensus feeds — keeps picky clients (e.g. Apple) happy."""
+def placeholder_event(public_id: str, campaign_name: str) -> IcsEvent:
+    """Shadow event for empty feeds — keeps picky clients (e.g. Apple) happy."""
     start = _PLACEHOLDER_START
     return IcsEvent(
         uid=f"{public_id}-placeholder@whendoweroll.com",
         start=start,
         end=start + timedelta(minutes=1),
-        summary=f"{campaign_name} — waiting for consensus (placeholder)",
-        cancelled=True,
+        summary=f"{campaign_name} — nothing scheduled yet (placeholder)",
+        status="CANCELLED",
         transparent=True,
     )
 
@@ -71,10 +70,12 @@ def build_ics(events: list[IcsEvent]) -> bytes:
             f"DTEND:{_ics_dt(event.end)}",
             f"SUMMARY:{_ics_escape(event.summary)}",
         ]
+        if event.description:
+            vevent.append(f"DESCRIPTION:{_ics_escape(event.description)}")
+        if event.status:
+            vevent.append(f"STATUS:{event.status}")
         if event.transparent:
             vevent.append("TRANSP:TRANSPARENT")
-        if event.cancelled:
-            vevent.append("STATUS:CANCELLED")
         vevent.append("END:VEVENT")
         lines.extend(vevent)
     lines.append("END:VCALENDAR")

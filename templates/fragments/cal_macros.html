@@ -1,0 +1,72 @@
+{# Shared calendar grid pieces. #}
+{% macro weekday_header() -%}
+  {% for name in WEEKDAY_SHORT %}<div class="cal-weekday">{{ name }}</div>{% endfor %}
+{%- endmacro %}
+
+{% macro day_classes(d) -%}
+  cal-day{% if d.is_past %} is-past{% endif %}{% if d.is_today %} is-today{% endif %}{% if d.day.day == 1 %} is-month-start{% endif %}
+{%- endmacro %}
+
+{% macro session_classes(c) -%}
+  {% if c.session %} sess-{{ c.session.status }}{% if c.conflict %} is-conflict{% endif %}{% endif %}
+{%- endmacro %}
+
+{% macro session_mark(c) -%}
+  {% if c.session %}<span class="cal-slot-mark" aria-hidden="true">{{ '●' if c.session.status == 'locked' else '○' }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro paging_nav(page, base) -%}
+<div class="cal-nav">
+  <p class="text-sm font-medium text-ink m-0">
+    {{ page.start | day_label }} – {{ page.end | day_label }}
+  </p>
+  <div class="flex items-center gap-2">
+    {% if page.prev %}
+    <a class="btn-secondary text-xs" href="{{ base }}?start={{ page.prev.isoformat() }}">&larr; Earlier</a>
+    {% endif %}
+    {% if not page.is_current %}
+    <a class="btn-secondary text-xs" href="{{ base }}">This week</a>
+    {% endif %}
+    <a class="btn-secondary text-xs" href="{{ base }}?start={{ page.next.isoformat() }}">Later &rarr;</a>
+  </div>
+</div>
+{%- endmacro %}
+
+{% macro tz_notice(campaign) -%}
+<p class="notice mt-4 hidden" data-tz-notice data-campaign-tz="{{ campaign.timezone }}">
+  Heads up: this campaign runs on <strong>{{ campaign.timezone | pretty_tz }}</strong> time and you look to be in
+  <strong data-tz-viewer></strong>. Days and times of day below are in campaign time.
+</p>
+{%- endmacro %}
+
+{% macro slot_key(slot_spans) -%}
+<p class="text-xs text-muted m-0">
+  Each day lists, top to bottom:
+  {% for sl, span in slot_spans %}<span class="whitespace-nowrap"><strong class="font-medium text-ink">{{ sl.label }}</strong> {{ span }}</span>{% if not loop.last %} &middot; {% endif %}{% endfor %}
+</p>
+{%- endmacro %}
+
+{% macro slot_title(c, extra="") -%}
+{{ c.day | day_label }} · {{ c.slot.label }} · {{ c.span }}{% if extra %} · {{ extra }}{% endif %}
+{%- endmacro %}
+
+{% macro back_to_top() -%}
+<p class="back-to-top"><a href="#top">Back to top &uarr;</a></p>
+{%- endmacro %}
+
+{% macro skip_grid(target) -%}
+<a href="#{{ target }}" class="skip-link">Skip past the calendar</a>
+{%- endmacro %}
+
+{# One tappable slot on the player grid. It posts on its own and swaps only itself. #}
+{% macro player_slot_button(c, base, disabled=False) -%}
+{% set blocked = c.state in ('rule', 'blocked', 'away') %}
+<button type="submit" name="cell" value="{{ c.day.isoformat() }}|{{ c.slot.id }}"
+        hx-post="{{ base }}/cell" hx-target="this" hx-swap="outerHTML"
+        class="cal-slot s-{{ c.state }}{{ session_classes(c) }}"
+        title="{{ slot_title(c, 'blocked' if blocked else 'free') }}"
+        aria-label="{{ c.day | day_label }} {{ c.slot.label }}, {{ c.span }}: {{ 'blocked' if blocked else 'free' }}{% if c.session %}, {{ c.session.status }} session{% endif %}{% if c.conflict %} you have blocked{% endif %}"
+        {% if disabled %}disabled{% endif %}>
+  <span class="cal-slot-label">{{ c.slot.label }}</span>{{ session_mark(c) }}
+</button>
+{%- endmacro %}

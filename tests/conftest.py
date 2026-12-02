@@ -2,8 +2,6 @@
 TestClient that uses it instead of the on-disk dev DB.
 """
 
-from __future__ import annotations
-
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.pool import StaticPool

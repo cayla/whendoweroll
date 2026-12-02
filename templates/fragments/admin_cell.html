@@ -1,0 +1,53 @@
+<div class="flex items-start justify-between gap-3">
+  <div>
+    <h2 id="cell-dialog-title" class="heading text-lg text-ink m-0">{{ day | day_label }} &middot; {{ slot.label }}</h2>
+    <p class="text-sm text-muted m-0 mt-0.5">{{ span }}</p>
+  </div>
+  <button type="button" class="home-dialog-close" data-dialog-close aria-label="Close">&times;</button>
+</div>
+
+<dl class="mt-4 space-y-2 text-sm">
+  <div><dt class="inline font-medium text-ink">Free:</dt> <dd class="inline text-muted">{{ free | join(', ') if free else 'nobody' }}</dd></div>
+  <div><dt class="inline font-medium text-ink">Out:</dt> <dd class="inline text-muted">{{ out | join(', ') if out else 'nobody' }}</dd></div>
+  {% if waiting %}
+  <div><dt class="inline font-medium text-ink">Not responded:</dt> <dd class="inline text-muted">{{ waiting | join(', ') }}</dd></div>
+  {% endif %}
+</dl>
+
+{% if existing %}
+<p class="mt-4 text-sm">
+  <span class="badge badge-{{ existing.status }}">{{ 'Locked in' if existing.status == 'locked' else 'Tentative' }}</span>
+</p>
+{% endif %}
+
+{% if is_past %}
+<p class="mt-4 text-sm text-muted">This day has passed.</p>
+{% else %}
+<form method="post" action="{{ base }}/sessions" class="mt-5 space-y-4">
+  <input type="hidden" name="day" value="{{ day.isoformat() }}">
+  <input type="hidden" name="slot" value="{{ slot.id }}">
+  {% if start %}<input type="hidden" name="start" value="{{ start }}">{% endif %}
+  <div class="grid grid-cols-2 gap-3">
+    <label class="block text-sm font-medium text-ink">Start ({{ campaign.timezone | pretty_tz }})
+      <input type="time" name="start_local" required value="{{ start_local }}" class="form-field">
+    </label>
+    <label class="block text-sm font-medium text-ink">Hours
+      <input type="number" name="duration_hours" step="0.5" min="{{ min_hours }}" max="{{ max_hours }}" required value="{{ duration_hours }}" class="form-field">
+    </label>
+  </div>
+  <label class="block text-sm font-medium text-ink">Note <span class="font-normal text-muted">(shows on the calendar)</span>
+    <input name="note" maxlength="200" value="{{ note }}" class="form-field">
+  </label>
+  <div class="flex flex-wrap justify-end gap-2 pt-1">
+    <button type="submit" name="status" value="tentative" class="btn-secondary px-4 py-2">Pencil in</button>
+    <button type="submit" name="status" value="locked" class="btn px-4 py-2">Lock in</button>
+  </div>
+</form>
+{% endif %}
+
+{% if existing %}
+<form method="post" action="{{ base }}/sessions/{{ existing.id }}/delete" class="mt-3 text-right">
+  {% if start %}<input type="hidden" name="start" value="{{ start }}">{% endif %}
+  <button type="submit" class="text-sm text-muted underline hover:text-ink">Take it off the calendar</button>
+</form>
+{% endif %}

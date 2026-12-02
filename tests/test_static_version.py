@@ -1,7 +1,5 @@
 """Static asset cache busting."""
 
-from __future__ import annotations
-
 import re
 
 from app.static_version import reset_static_asset_version, static_asset_version

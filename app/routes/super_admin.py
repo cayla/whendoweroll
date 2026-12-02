@@ -1,19 +1,16 @@
 """Instance operator UI: list/delete campaigns, toggle new-campaign creation."""
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from sqlalchemy import union_all
-from sqlmodel import Session, func, select
+from sqlmodel import Session, col, func, select
 
 from app import settings as settings_module
 from app.db import get_session
-from app.models import Availability, Campaign, OccurrenceOptOut, Player, Slot
-from app.services.campaign_delete import delete_campaign_cascade
+from app.models import Campaign, Player
+from app.services.campaign_io import delete_campaign
 from app.services.spam_campaigns import list_spam_candidates
 from app.services.timeutil import ensure_utc
 from app.super_admin_auth import (
@@ -36,57 +33,34 @@ class SuperAdminCampaignRow:
     public_id: str
     created_at: datetime
     player_count: int
-    last_activity_at: datetime
+    responded_count: int
+    last_used_at: datetime
 
 
 def _super_admin_campaign_rows(session: Session) -> list[SuperAdminCampaignRow]:
-    """Campaign list with player counts and a derived last-activity timestamp.
-
-    There is no ``campaign.updated_at`` in the schema. ``last_activity_at`` is
-    the latest UTC instant among: campaign creation, player creation, slot
-    creation, availability updates, and occurrence opt-out rows. Pure admin
-    settings edits that do not touch those tables will not advance this signal.
-    """
-    campaigns = session.exec(select(Campaign).order_by(Campaign.created_at.desc())).all()
-    if not campaigns:
-        return []
-
-    count_rows = session.exec(select(Player.campaign_id, func.count(Player.id)).group_by(Player.campaign_id)).all()
-    counts: dict[int, int] = {int(cid): int(n) for cid, n in count_rows if cid is not None}
-
-    p = select(Player.campaign_id.label("cid"), Player.created_at.label("ts"))
-    s = select(Slot.campaign_id.label("cid"), Slot.created_at.label("ts"))
-    a = (
-        select(Player.campaign_id.label("cid"), Availability.updated_at.label("ts"))
-        .select_from(Availability)
-        .join(Player, Availability.player_id == Player.id)
-    )
-    o = (
-        select(Player.campaign_id.label("cid"), OccurrenceOptOut.created_at.label("ts"))
-        .select_from(OccurrenceOptOut)
-        .join(Player, OccurrenceOptOut.player_id == Player.id)
-    )
-    combined = union_all(p, s, a, o).subquery()
-    agg = select(combined.c.cid, func.max(combined.c.ts).label("last_ts")).group_by(combined.c.cid)
-    activity: dict[int, datetime] = {}
-    for row in session.exec(agg):
-        activity[int(row.cid)] = row.last_ts
-
+    """Campaigns with roster counts; ``last_used_at`` falls back to creation time."""
+    campaigns = session.exec(select(Campaign).order_by(col(Campaign.created_at).desc())).all()
+    counts = {
+        int(cid): (int(n), int(r or 0))
+        for cid, n, r in session.exec(
+            select(Player.campaign_id, func.count(Player.id), func.count(Player.first_saved_at)).group_by(
+                Player.campaign_id
+            )
+        ).all()
+    }
     rows: list[SuperAdminCampaignRow] = []
     for c in campaigns:
         if c.id is None:
             continue
-        pc = counts.get(c.id, 0)
-        sub = activity.get(c.id)
-        created = ensure_utc(c.created_at)
-        last = created if sub is None else max(created, ensure_utc(sub))
+        n, responded = counts.get(c.id, (0, 0))
         rows.append(
             SuperAdminCampaignRow(
                 name=c.name,
                 public_id=c.public_id,
                 created_at=c.created_at,
-                player_count=pc,
-                last_activity_at=last,
+                player_count=n,
+                responded_count=responded,
+                last_used_at=ensure_utc(c.last_used_at or c.created_at),
             )
         )
     return rows
@@ -167,7 +141,8 @@ def super_admin_delete_campaign(
     campaign = session.exec(select(Campaign).where(Campaign.public_id == public_id)).first()
     if campaign is None:
         raise HTTPException(status_code=404, detail="Campaign not found")
-    delete_campaign_cascade(session, campaign)
+    delete_campaign(session, campaign)
+    session.commit()
     return RedirectResponse(url="/internal/super-admin", status_code=303)
 
 
@@ -183,7 +158,8 @@ def super_admin_cleanup_spam(
     for candidate in list_spam_candidates(session):
         campaign = session.exec(select(Campaign).where(Campaign.public_id == candidate.public_id)).first()
         if campaign is not None:
-            delete_campaign_cascade(session, campaign)
+            delete_campaign(session, campaign)
+    session.commit()
     return RedirectResponse(url="/internal/super-admin", status_code=303)
 
 

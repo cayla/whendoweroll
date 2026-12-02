@@ -5,10 +5,11 @@ from datetime import datetime
 
 from sqlmodel import Session, col, func, select
 
-from app.models import Campaign, Player, Slot
+from app.models import Campaign, GameSession, Player
 
-# Pitch paragraphs stuffed into player names; real display names are short.
-_LONG_NAME_CHARS = 80
+# Pitch text stuffed into player names; real names are short. Names are capped at 80
+# characters on create, so anything past 40 is already suspicious.
+_LONG_NAME_CHARS = 40
 _PREVIEW_CHARS = 400
 
 
@@ -31,44 +32,28 @@ def _pitch_preview(names: list[str]) -> str:
 
 
 def list_spam_candidates(session: Session) -> list[SpamCandidate]:
-    """Campaigns with no slots and at least one long player display_name.
-
-    Zero slots separated all known spam from real campaigns in production.
-    The length check avoids deleting a brand-new legit campaign that has not
-    added schedules yet.
-    """
-    slotted = select(Slot.campaign_id).where(col(Slot.campaign_id).is_not(None)).distinct()
-    long_name_campaigns = (
-        select(Player.campaign_id).where(func.length(Player.display_name) > _LONG_NAME_CHARS).distinct()
-    )
+    """Campaigns where nobody ever responded, nothing was scheduled, and a player name is a paragraph."""
+    responded = select(Player.campaign_id).where(col(Player.first_saved_at).is_not(None)).distinct()
+    scheduled = select(GameSession.campaign_id).distinct()
+    long_names = select(Player.campaign_id).where(func.length(Player.name) > _LONG_NAME_CHARS).distinct()
     campaigns = session.exec(
         select(Campaign)
-        .where(col(Campaign.id).not_in(slotted))
-        .where(col(Campaign.id).in_(long_name_campaigns))
-        .order_by(Campaign.created_at.desc())
+        .where(col(Campaign.id).not_in(responded))
+        .where(col(Campaign.id).not_in(scheduled))
+        .where(col(Campaign.id).in_(long_names))
+        .order_by(col(Campaign.created_at).desc())
     ).all()
-    if not campaigns:
-        return []
-
-    ids = [c.id for c in campaigns if c.id is not None]
-    players_by_campaign: dict[int, list[Player]] = {cid: [] for cid in ids}
-    if ids:
-        for player in session.exec(select(Player).where(col(Player.campaign_id).in_(ids)).order_by(Player.sort_order)):
-            players_by_campaign.setdefault(player.campaign_id, []).append(player)
 
     out: list[SpamCandidate] = []
     for c in campaigns:
-        if c.id is None:
-            continue
-        players = players_by_campaign.get(c.id, [])
-        names = [p.display_name for p in players]
+        players = session.exec(select(Player).where(Player.campaign_id == c.id).order_by(Player.sort_order)).all()
         out.append(
             SpamCandidate(
                 name=c.name,
                 public_id=c.public_id,
                 created_at=c.created_at,
                 player_count=len(players),
-                pitch_preview=_pitch_preview(names),
+                pitch_preview=_pitch_preview([p.name for p in players]),
             )
         )
     return out

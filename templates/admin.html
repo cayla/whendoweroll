@@ -1,239 +1,276 @@
 {% extends "base.html" %}
-{% block title %}Admin Dashboard: {{ campaign.name }}{% endblock %}
-{% block subtitle %}{% endblock %}
+{% from "fragments/cal_macros.html" import weekday_header, day_classes, session_classes, session_mark, paging_nav, tz_notice, slot_key, slot_title, back_to_top, skip_grid %}
+{% block title %}DM &middot; {{ campaign.name }}{% endblock %}
+{% block header_center %}{{ campaign.name }} <span class="text-[color:var(--color-header-muted)] font-normal">&middot; DM</span>{% endblock %}
 
 {% block content %}
-<div class="admin-page">
-<div class="page-intro mb-6 flex items-baseline justify-between flex-wrap gap-2">
-  <div class="min-w-0">
-    <h1 class="heading text-3xl text-brand-fg mb-4">Admin Dashboard: {{ campaign.name }}</h1>
-    <p class="text-sm mb-4">Times shown in {{ campaign.timezone|pretty_tz }}.</p>
-    <p class="text-sm mb-4">
-      Bookmark this Admin Dashboard page. Anyone with the link can edit the campaign.
+{% set public_url = base_url ~ "/c/" ~ campaign.public_id %}
+<div class="space-y-12">
+  <header class="dm-header">
+    <h1 class="heading text-3xl md:text-4xl text-brand-fg pr-12">{{ campaign.name }}</h1>
+    <p class="mt-2 text-sm text-muted">
+      {{ campaign.timezone | pretty_tz }} &middot;
+      {{ responded_count }} of {{ players | length }} player{{ '' if players | length == 1 else 's' }} responded &middot;
+      <a class="underline hover:text-ink" href="/c/{{ campaign.public_id }}">Public page</a>
     </p>
+    {{ tz_notice(campaign) }}
+
+    <details class="dm-guide" id="guide" data-remember-cookie="{{ guide_cookie }}" {% if guide_open %}open{% endif %}>
+      <summary class="dm-guide-toggle" aria-label="How this page works" title="How this page works">?</summary>
+      <div class="dm-guide-body notice notice-brand mt-4">
+        {% if just_created or just_restored %}
+        <p class="m-0">
+          <strong>{{ 'Campaign restored.' if just_restored else 'Your campaign is ready.' }}</strong>
+          This page is your DM link &mdash; bookmark it. Anyone with it can run the campaign.
+        </p>
+        {% else %}
+        <p class="m-0"><strong>Getting started</strong></p>
+        {% endif %}
+        <ol class="dm-guide-steps">
+          <li><a href="#times">Tweak the times of day</a> &mdash; rename them or adjust their rough hours to fit your group.</li>
+          <li><a href="#settings">Check your settings</a> &mdash; usual session length and the campaign's timezone.</li>
+          <li><a href="#players">Share links with players</a> &mdash; each player gets their own and blocks out the times that never work.</li>
+          <li><a href="#grid">Watch who's free</a> &mdash; the grid fills in as players respond. Tap a time to see who's out, then pencil it in or lock it.</li>
+          <li><a href="#sharing">Share the calendar</a> &mdash; players can subscribe so sessions show up on their own calendars.</li>
+        </ol>
+        <p class="m-0 text-xs text-muted">Open this again any time with the <strong>?</strong> button.</p>
+      </div>
+    </details>
+  </header>
+
+  <section id="sessions" aria-labelledby="sessions-heading">
+    <h2 id="sessions-heading" class="heading text-xl text-ink">Next up</h2>
+    {% if upcoming %}
+    <ul class="mt-4 divide-y divide-line border-y border-line">
+      {% for u in upcoming %}
+      <li class="py-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span class="badge badge-{{ u.session.status }}">{{ 'Locked in' if u.session.status == 'locked' else 'Tentative' }}</span>
+        <span class="font-medium text-ink">{{ u.when }}</span>
+        <span class="text-sm text-muted">{{ u.slot }}</span>
+        {% if u.out %}<span class="badge badge-warn">Out: {{ u.out | join(', ') }}</span>{% endif %}
+        {% if u.session.note %}<span class="text-sm text-muted">{{ u.session.note }}</span>{% endif %}
+        <span class="ml-auto flex gap-2">
+          {% if u.session.status == 'tentative' %}
+          <form method="post" action="{{ base }}/sessions">
+            <input type="hidden" name="day" value="{{ u.session.day.isoformat() }}">
+            <input type="hidden" name="slot" value="{{ u.session.slot_id }}">
+            <input type="hidden" name="start_local" value="{{ u.session.start_local }}">
+            <input type="hidden" name="duration_hours" value="{{ u.session.duration_hours }}">
+            <input type="hidden" name="note" value="{{ u.session.note }}">
+            <input type="hidden" name="status" value="locked">
+            <button type="submit" class="btn text-xs">Lock in</button>
+          </form>
+          {% endif %}
+          <form method="post" action="{{ base }}/sessions/{{ u.session.id }}/delete">
+            <button type="button" class="btn-secondary text-xs" data-admin-confirm
+                    data-confirm-title="Take this off the calendar?"
+                    data-confirm-body="{{ u.when }} will be removed from the calendar feed."
+                    data-confirm-ok="Remove">Remove</button>
+          </form>
+        </span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="mt-2 text-muted">Nothing on the calendar yet. Pick a time on the grid below to pencil it in.</p>
+    {% endif %}
+  </section>
+
+  <section id="grid" aria-labelledby="grid-heading" class="space-y-3">
     <div>
-      <a href="{{ public_url }}" target="_blank" rel="noopener noreferrer" class="btn px-3 py-1.5 text-sm">
-        View Public Campaign page
-      </a>
+      <h2 id="grid-heading" class="heading text-xl text-ink">Who's free</h2>
+      <p class="text-sm text-muted mt-1">
+        Counts are free / responded. Hover for rough hours; tap a time to see who's out and pencil it in.
+      </p>
     </div>
-  </div>
+    {{ slot_key(slot_spans) }}
+    {{ paging_nav(page, base) }}
+    <div class="cal-legend" aria-hidden="true">
+      <span><span class="cal-slot h4"></span>Everyone</span>
+      <span><span class="cal-slot h3"></span>Most</span>
+      <span><span class="cal-slot h1"></span>Few</span>
+      <span><span class="cal-slot h0"></span>Nobody</span>
+      <span><span class="cal-slot sess-tentative"></span>Tentative</span>
+      <span><span class="cal-slot sess-locked"></span>Locked</span>
+      <span><span class="cal-slot sess-locked is-conflict"></span>Someone blocked it</span>
+    </div>
+    {{ skip_grid("after-grid") }}
+    <div class="cal">
+      {{ weekday_header() }}
+      {% for week in weeks %}
+        {% for d in week %}
+        <div class="{{ day_classes(d) }}">
+          <span class="cal-date">{{ d.label }}</span>
+          {% for c in d.slots %}
+          <button type="button"
+                  class="cal-slot {{ 'h-none' if c.level is none else 'h' ~ c.level }}{{ session_classes(c) }}"
+                  hx-get="{{ base }}/cell?day={{ c.day.isoformat() }}&slot={{ c.slot.id }}&start={{ page.start.isoformat() }}"
+                  hx-target="#cell-dialog-body"
+                  title="{{ slot_title(c, (c.free_count ~ ' of ' ~ c.responded ~ ' free') if c.responded else 'no responses yet') }}"
+                  aria-label="{{ c.day | day_label }} {{ c.slot.label }}, {{ c.span }}: {{ c.free_count }} of {{ c.responded }} free{% if c.session %}, {{ c.session.status }} session{% endif %}">
+            <span class="cal-slot-label">{% if c.responded %}{{ c.free_count }}/{{ c.responded }}{% else %}{{ c.slot.label }}{% endif %}</span>{{ session_mark(c) }}
+          </button>
+          {% endfor %}
+        </div>
+        {% endfor %}
+      {% endfor %}
+    </div>
+
+    <span id="after-grid" tabindex="-1"></span>
+    {% if patterns %}
+    <div class="pt-4">
+      <h3 class="text-sm font-semibold text-ink">Patterns worth a look <span class="font-normal text-muted">(next 6 weeks)</span></h3>
+      <ul class="mt-2 space-y-1 text-sm">
+        {% for p in patterns %}
+        <li>
+          <span class="font-medium text-ink">{{ p.label }}</span>
+          <span class="text-muted">&mdash; everyone free {{ p.everyone }} of {{ p.weeks }} weeks{% if p.one_out > p.everyone %}, {{ p.one_out }} of {{ p.weeks }} with at most one out{% endif %}</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+    {{ back_to_top() }}
+  </section>
+
+  <section id="times" aria-labelledby="times-heading">
+    <h2 id="times-heading" class="heading text-xl text-ink">Times of day</h2>
+    <p class="text-sm text-muted mt-1">
+      How each day is split up, in {{ campaign.timezone | pretty_tz }} time. Spans are a rough guide players see on hover.
+      Removing one deletes players' blocks for it.
+    </p>
+    <ul class="mt-4 space-y-2">
+      {% for sl in slots %}
+      <li class="flex flex-wrap items-end gap-2" data-slot-id="{{ sl.id }}" data-slot-label="{{ sl.label }}">
+        <form method="post" action="{{ base }}/slots/{{ sl.id }}" class="flex flex-wrap items-end gap-2">
+          <label class="text-xs text-muted">Name
+            <input name="label" required maxlength="20" value="{{ sl.label }}" class="form-field !mt-0.5 w-32 text-sm">
+          </label>
+          <label class="text-xs text-muted">From
+            <input type="time" name="start_local" required value="{{ sl.start_local }}" class="form-field !mt-0.5 w-32 text-sm">
+          </label>
+          <label class="text-xs text-muted">To
+            <input type="time" name="end_local" required value="{{ sl.end_local }}" class="form-field !mt-0.5 w-32 text-sm">
+          </label>
+          <button type="submit" class="btn-secondary text-xs mb-1.5">Save</button>
+        </form>
+        {% if slots | length > 1 %}
+        <form method="post" action="{{ base }}/slots/{{ sl.id }}/delete">
+          <button type="button" class="text-xs text-muted underline hover:text-ink mb-3" data-admin-confirm
+                  data-confirm-title="Remove {{ sl.label }}?"
+                  data-confirm-body="Every player's blocks for {{ sl.label }} are deleted, and it's dropped from their rules."
+                  data-confirm-ok="Remove">Remove</button>
+        </form>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% if slots | length < max_slots %}
+    <form method="post" action="{{ base }}/slots" class="mt-4 flex flex-wrap items-end gap-2">
+      <label class="text-xs text-muted">Name
+        <input name="label" required maxlength="20" placeholder="Brunch" class="form-field !mt-0.5 w-32 text-sm">
+      </label>
+      <label class="text-xs text-muted">From
+        <input type="time" name="start_local" required class="form-field !mt-0.5 w-32 text-sm">
+      </label>
+      <label class="text-xs text-muted">To
+        <input type="time" name="end_local" required class="form-field !mt-0.5 w-32 text-sm">
+      </label>
+      <button type="submit" class="btn text-xs mb-1.5">Add time of day</button>
+    </form>
+    {% endif %}
+    <p class="mt-2 text-xs text-muted">An end time earlier than the start means it runs past midnight.</p>
+    {{ back_to_top() }}
+  </section>
+
+  <section id="players" aria-labelledby="players-heading">
+    <h2 id="players-heading" class="heading text-xl text-ink">Players</h2>
+    <p class="text-sm text-muted mt-1">Send each player their own link. Anyone with a link can edit that player's availability.</p>
+    {% if players %}
+    <ul class="mt-4 divide-y divide-line border-y border-line">
+      {% for p in players %}
+      {% set link = base_url ~ "/c/" ~ campaign.public_id ~ "/p/" ~ p.token %}
+      <li class="py-3 grid gap-2 md:grid-cols-[10rem_1fr_auto] md:items-center">
+        <div>
+          <p class="font-medium text-ink m-0">{{ p.name }}</p>
+          <p class="text-xs text-muted m-0">
+            {% if p.first_saved_at %}<span class="text-brand-fg">Responded</span>{% else %}Not responded{% endif %}
+            &middot; seen {{ p.last_used_at | relative }}
+          </p>
+        </div>
+        <div class="flex gap-2 min-w-0">
+          <input class="form-field !mt-0 font-mono text-xs min-w-0" readonly value="{{ link }}" id="player-link-{{ p.id }}" aria-label="Link for {{ p.name }}">
+          <button type="button" class="btn-secondary text-xs shrink-0" data-copy="player-link-{{ p.id }}">Copy</button>
+        </div>
+        <form method="post" action="{{ base }}/players/{{ p.id }}/delete" class="md:text-right">
+          <button type="button" class="text-xs text-muted underline hover:text-ink" data-admin-confirm
+                  data-confirm-title="Remove {{ p.name }}?"
+                  data-confirm-body="Their link stops working and their availability is deleted."
+                  data-confirm-ok="Remove player">Remove</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="mt-2 text-muted">No players yet.</p>
+    {% endif %}
+    <form method="post" action="{{ base }}/players" class="mt-4 flex flex-wrap gap-2 max-w-md">
+      <label class="sr-only" for="new-player-name">Player name</label>
+      <input id="new-player-name" name="name" required maxlength="80" placeholder="Add a player" class="form-field !mt-0 flex-1">
+      <button type="submit" class="btn px-4">Add</button>
+    </form>
+    {{ back_to_top() }}
+  </section>
+
+  <section id="settings" aria-labelledby="settings-heading">
+    <h2 id="settings-heading" class="heading text-xl text-ink">Settings</h2>
+    <form method="post" action="{{ base }}/settings" class="mt-4 grid gap-4 md:grid-cols-3 md:items-end">
+      <label class="block text-sm font-medium text-ink">Campaign name
+        <input name="name" required maxlength="80" value="{{ campaign.name }}" class="form-field">
+      </label>
+      <label class="block text-sm font-medium text-ink">Campaign timezone
+        <select name="timezone" class="form-field" aria-describedby="tz-change-hint" data-tz-fill="flat">
+          <option value="{{ campaign.timezone }}" selected>{{ campaign.timezone | pretty_tz }}</option>
+        </select>
+      </label>
+      <label class="block text-sm font-medium text-ink">Usual session length (hours)
+        <input name="default_session_hours" type="number" step="0.5" min="{{ min_hours }}" max="{{ max_hours }}"
+               value="{{ campaign.default_session_hours }}" class="form-field">
+      </label>
+      <p id="tz-change-hint" class="md:col-span-3 m-0 text-xs text-muted">
+        Changing the timezone keeps sessions at the same clock time in the new zone (7 PM stays 7 PM),
+        so they move for anyone outside it.
+      </p>
+      <div class="md:col-span-3"><button type="submit" class="btn px-4 py-2">Save settings</button></div>
+    </form>
+    {{ back_to_top() }}
+  </section>
+
+  <section id="sharing" aria-labelledby="sharing-heading">
+    <h2 id="sharing-heading" class="heading text-xl text-ink">Calendar &amp; backup</h2>
+    <div class="mt-4 space-y-4 text-sm">
+      <div class="flex gap-2 max-w-xl">
+        <input class="form-field !mt-0 font-mono text-xs" readonly id="ics-link" value="{{ public_url }}/calendar.ics" aria-label="Calendar feed link">
+        <button type="button" class="btn-secondary text-xs shrink-0" data-copy="ics-link">Copy</button>
+      </div>
+      <p class="text-muted">Subscribe to this feed in any calendar app. It lists tentative and locked sessions.</p>
+      <div class="flex flex-wrap gap-3 items-center">
+        <a class="btn-secondary" href="{{ base }}/export.json">Download backup (JSON)</a>
+        <form method="post" action="{{ base }}/delete">
+          <button type="button" class="text-sm text-red-700 dark:text-red-400 underline" data-admin-confirm
+                  data-confirm-title="Delete this campaign?"
+                  data-confirm-body="Every link stops working and all availability and sessions are deleted. This cannot be undone."
+                  data-confirm-ok="Delete campaign">Delete campaign</button>
+        </form>
+      </div>
+    </div>
+    {{ back_to_top() }}
+  </section>
 </div>
 
-<nav class="admin-subnav" aria-label="Admin sections">
-  <a href="#settings">Settings</a>
-  <a href="#players">Players</a>
-  <a href="#times">Times</a>
-  <a href="#exports">Exports</a>
-  <a href="#delete">Delete</a>
-</nav>
-
-<section id="settings" class="admin-anchor-target bg-surface border border-line rounded-lg p-6 shadow-sm mb-6">
-  <h2 class="heading text-lg mb-3">Settings</h2>
-  <form method="post" action="{{ admin_path }}/settings" class="flex flex-col gap-6">
-    <div class="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-3 md:gap-y-0">
-      <div class="min-w-0">
-        <label class="block text-sm font-medium text-ink" for="admin-settings-name">Name</label>
-        <input id="admin-settings-name" name="name" value="{{ campaign.name }}" required class="form-field">
-      </div>
-      <div class="min-w-0">
-        <label class="block text-sm font-medium text-ink" for="admin-settings-timezone">Timezone</label>
-        <select id="admin-settings-timezone" name="timezone" class="form-field w-full min-w-0">
-          {% for tz in timezones %}
-            <option value="{{ tz }}" {% if tz == campaign.timezone %}selected{% endif %}>{{ tz|pretty_tz }}</option>
-          {% endfor %}
-        </select>
-      </div>
-      <div class="min-w-0">
-        <label class="block text-sm font-medium text-ink" for="admin-settings-horizon">Horizon (weeks)</label>
-        <input id="admin-settings-horizon" name="horizon_weeks" type="number" min="1" max="52" value="{{ campaign.horizon_weeks }}"
-               class="form-field">
-      </div>
-    </div>
-    <div class="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2">
-      <div class="min-w-0">
-        <label class="block text-sm font-medium text-ink" for="consensus-policy-select">Scheduling policy</label>
-        <select id="consensus-policy-select" name="consensus_policy"
-                class="form-field w-auto">
-          {% for value, label, _hint in consensus_policy_choices %}
-            <option value="{{ value }}" {% if value == campaign.consensus_policy %}selected{% endif %}>{{ label }}</option>
-          {% endfor %}
-        </select>
-        {#- All hints are rendered; JS toggles which one is visible based on
-            the current select value. That way the helper text reflects the
-            *pending* (unsaved) policy choice instead of the persisted one. -#}
-        <p class="mt-2 text-xs text-muted">
-          {% for value, _label, hint in consensus_policy_choices %}
-            <span data-policy-hint="{{ value }}"{% if value != campaign.consensus_policy %} hidden{% endif %}>{{ hint }}</span>
-          {% endfor %}
-          Drives both the public summary cards and the consensus calendar feed. Mandatory attendees still apply on top.
-        </p>
-      </div>
-      <div class="min-w-0 js-public-recurrence-hint-root">
-        <label class="block text-sm font-medium text-ink" for="admin-settings-public-recurrence">Meeting tempo</label>
-        <select id="admin-settings-public-recurrence" name="public_recurrence_mode"
-                class="form-field w-auto js-public-recurrence-select">
-          {% for value, label, _hint in public_recurrence_mode_choices %}
-            <option value="{{ value.value }}" {% if value == campaign.public_recurrence_mode %}selected{% endif %}>{{ label }}</option>
-          {% endfor %}
-        </select>
-        <p class="mt-2 text-xs text-muted">
-          {% for value, _label, hint in public_recurrence_mode_choices %}
-            <span data-public-recurrence-hint="{{ value.value }}"{% if value != campaign.public_recurrence_mode %} hidden{% endif %}>{{ hint }}</span>
-          {% endfor %}
-        </p>
-      </div>
-    </div>
-    <div class="min-w-0">
-      <label class="inline-flex items-start gap-2 text-sm text-ink cursor-pointer">
-        <input id="admin-settings-prefer-full-party" type="checkbox" name="prefer_full_party" value="1"
-               {% if campaign.prefer_full_party %}checked{% endif %}
-               class="mt-0.5 rounded border-line accent-brand focus:ring-brand shrink-0">
-        <span>
-          <span class="font-medium">Prefer full party</span>
-          <span class="mt-1 block text-xs text-muted font-normal">
-            When a summary card would be one person short, check the full schedule for a session where
-            everyone can make it within 48 hours afterward (for example, promote Saturday when Friday is
-            all-but-one). Applies to the public summary cards and consensus calendar feed.
-          </span>
-        </span>
-      </label>
-    </div>
-    <div>
-      <button class="btn px-3 py-1.5 text-sm">Save settings</button>
-    </div>
-  </form>
-</section>
-
-<section id="players" class="admin-anchor-target bg-surface border border-line rounded-lg p-6 shadow-sm mb-6">
-  <h2 class="heading text-lg mb-3">Players</h2>
-  <div id="players-card-status" class="mt-1 min-h-0" role="status" aria-live="polite"></div>
-
-  <div id="admin-players-roster">
-    {% include "fragments/admin_players_roster.html" %}
-  </div>
-
-  <form class="mt-4"
-        data-hx-post="{{ admin_path }}/players"
-        data-hx-target="#new-player-info" data-hx-swap="innerHTML"
-        data-hx-on::after-request="this.reset()">
-    <label class="block text-sm font-medium text-ink" for="admin-add-player-display-name">Add player</label>
-    <div class="mt-1 grid min-w-0 grid-cols-[minmax(0,1fr)_auto] gap-2 items-stretch">
-      <input id="admin-add-player-display-name" name="display_name" required placeholder="Display name"
-             class="form-field mt-0 min-h-0 w-full min-w-0">
-      <div class="flex min-h-0 shrink-0 self-stretch">
-        <button type="submit"
-                class="btn box-border inline-flex h-full min-h-0 shrink-0 items-center justify-center px-3 py-0 text-sm">
-          Add
-        </button>
-      </div>
-    </div>
-  </form>
-
-  <div id="new-player-info" class="mt-4"></div>
-
-  <form method="post" action="{{ admin_path }}/mandatory-attendees" class="mt-6 rounded-md border border-line bg-elevated p-4">
-    <h3 id="mandatory-attendees-heading" class="text-sm font-medium text-ink">Mandatory attendees</h3>
-    <p class="text-xs text-muted mt-2">
-      Mandatory attendees (e.g. the GM, or co-GMs) must <em>all</em> be available for any window to count toward consensus on the Public Campaign page.
-      Select none or any number of players below.
-    </p>
-    <div id="mandatory-attendees-inner">
-    {% include "fragments/mandatory_attendees_inner.html" %}
-    </div>
-  </form>
-</section>
-
-<section id="times" class="admin-anchor-target bg-surface border border-line rounded-lg p-6 shadow-sm mb-6">
-  <h2 class="heading text-lg mb-3">Times</h2>
-  <div id="times-card-status" class="mt-1 min-h-0" role="status" aria-live="polite"></div>
-
-  <div id="admin-slots-roster">
-    {% include "fragments/admin_times_roster.html" %}
-  </div>
-
-  <h3 class="font-medium mb-2">Schedule a time</h3>
-  <p class="text-sm text-muted mb-4">
-    Date and start time are in <strong>{{ campaign.timezone|pretty_tz }}</strong>. Duration may run past midnight (e.g. start 10:00 PM + 4 h &rarr; 2:00 AM next day).
-  </p>
-
-  <div class="grid gap-6 md:grid-cols-2">
-    <form method="post" action="{{ admin_path }}/slots" class="border border-line rounded-md p-4"
-          data-hx-post="{{ admin_path }}/slots" data-hx-swap="none"
-          data-hx-on::after-request="if (event.detail.successful) this.reset()">
-      <h3 class="font-medium mb-3">Recurring weekly</h3>
-      <input type="hidden" name="kind" value="recurring">
-      <label class="block text-sm font-medium text-ink" for="admin-slot-weekday">Day</label>
-      <select id="admin-slot-weekday" name="weekday" class="form-field w-auto">
-        {% for value, name in weekdays %}<option value="{{ value }}">{{ name }}</option>{% endfor %}
-      </select>
-      <label class="block text-sm mt-2 font-medium text-ink" for="admin-slot-start-local">Start time</label>
-      <input id="admin-slot-start-local" type="time" name="start_local" required class="form-field">
-      <label class="block text-sm mt-2 font-medium text-ink" for="admin-slot-duration-hours">Session duration (hours)</label>
-      <input id="admin-slot-duration-hours" type="number" name="duration_hours" required min="0.25" max="48" step="0.25" value="3"
-             class="form-field">
-      <label class="block mt-2 text-sm font-medium text-ink" for="admin-slot-label">Label (optional)</label>
-      <input id="admin-slot-label" name="label" placeholder="Friday game night" class="form-field">
-      <p class="text-xs text-muted mt-2">Meeting tempo for the Public Campaign page and calendar is set under <strong>Settings</strong> above.</p>
-      <button class="mt-3 btn px-3 py-1.5 text-sm">
-        Add recurring time
-      </button>
-    </form>
-
-    <form method="post" action="{{ admin_path }}/slots" class="border border-line rounded-md p-4"
-          data-hx-post="{{ admin_path }}/slots" data-hx-swap="none"
-          data-hx-on::after-request="if (event.detail.successful) this.reset()">
-      <h3 class="font-medium mb-3">One-off session</h3>
-      <input type="hidden" name="kind" value="adhoc">
-      <label class="block text-sm font-medium text-ink" for="admin-adhoc-date">Date</label>
-      <input id="admin-adhoc-date" type="date" name="adhoc_date" required class="form-field">
-      <label class="block text-sm mt-2 font-medium text-ink" for="admin-adhoc-start-time">Start time</label>
-      <input id="admin-adhoc-start-time" type="time" name="adhoc_start_time" required class="form-field">
-      <label class="block text-sm mt-2 font-medium text-ink" for="admin-adhoc-duration-hours">Session duration (hours)</label>
-      <input id="admin-adhoc-duration-hours" type="number" name="duration_hours" required min="0.25" max="48" step="0.25" value="3"
-             class="form-field">
-      <label class="block mt-2 text-sm font-medium text-ink" for="admin-adhoc-label">Label (optional)</label>
-      <input id="admin-adhoc-label" name="label" placeholder="May 30 one-shot" class="form-field">
-      <button class="mt-3 btn px-3 py-1.5 text-sm">
-        Add one-off time
-      </button>
-    </form>
-  </div>
-</section>
-
-<section id="exports" class="admin-anchor-target bg-surface border border-line rounded-lg p-6 shadow-sm mb-6">
-  <h2 class="heading text-lg mb-2">Exports &amp; calendar feeds</h2>
-  <p class="text-sm text-muted mb-3">
-    JSON is a full backup of times, roster, availability, and per-date opt-outs (admin-only).
-    Restore one from the <a class="underline text-brand-fg hover:text-brand-fg-hover" href="/">home page</a>. Importing creates a fresh campaign with brand-new admin and player links.
-    The consensus <code class="text-xs bg-[color:var(--color-code-bg)] px-1 rounded">.ics</code> lives at the public URL and lists upcoming windows where everyone is available, plus near-consensus ones (one player missing) prefixed with <code class="text-xs bg-[color:var(--color-code-bg)] px-1 rounded">[missing: &hellip;]</code>. Share this single feed with the group. The same link is on every player's page too.
-  </p>
-  <div class="flex flex-wrap gap-3">
-    <a href="{{ admin_path }}/export" download="{{ export_json_filename }}"
-       class="btn-secondary px-3 py-1.5 text-sm"
-       title="{{ export_json_filename }}">
-      Download JSON
-    </a>
-    {% with gcal_modal_prefix="admin" %}
-      {% include "fragments/gcal_consensus_modal.html" %}
-    {% endwith %}
-  </div>
-</section>
-
-<section id="delete" class="admin-anchor-target bg-surface border border-red-300 dark:border-red-800 rounded-lg p-6 shadow-sm mb-6">
-  <h2 class="heading text-lg mb-2 text-red-800 dark:text-red-400">Delete campaign</h2>
-  <p class="text-sm text-muted mb-3">
-    Permanently removes this campaign, every player, time, saved answer, and per-date exception. Admin and player links will stop working.
-  </p>
-  <form method="post" action="{{ admin_path }}/delete">
-    <button type="button"
-            class="rounded-md bg-red-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-800 focus:outline-none focus:ring-2 focus:ring-red-500"
-            data-admin-confirm
-            data-confirm-title="Delete this campaign?"
-            data-confirm-body="Permanently removes this campaign, every player, time, saved answer, and per-date exception. Admin and player links will stop working.">
-      Delete campaign
-    </button>
-  </form>
-</section>
+<dialog id="cell-dialog" class="cell-dialog" aria-labelledby="cell-dialog-title">
+  <div class="rounded-lg border border-line bg-surface p-5 shadow-lg" id="cell-dialog-body"></div>
+</dialog>
 
 <dialog id="admin-confirm-dialog" class="admin-confirm-dialog" aria-labelledby="admin-confirm-dialog-title" aria-describedby="admin-confirm-dialog-body">
   <div class="rounded-lg border border-line bg-surface p-5 shadow-lg">
@@ -245,39 +282,8 @@
     </div>
   </div>
 </dialog>
-</div>
-<script>
-(function () {
-  var sel = document.getElementById("consensus-policy-select");
-  if (!sel) return;
-  var hints = document.querySelectorAll("[data-policy-hint]");
-  if (!hints.length) return;
-  sel.addEventListener("change", function () {
-    var v = sel.value;
-    hints.forEach(function (h) {
-      h.hidden = h.getAttribute("data-policy-hint") !== v;
-    });
-  });
-})();
-(function () {
-  document.querySelectorAll(".js-public-recurrence-hint-root").forEach(function (root) {
-    var sel = root.querySelector(".js-public-recurrence-select");
-    var hints = root.querySelectorAll("[data-public-recurrence-hint]");
-    if (!sel || !hints.length) return;
-    function sync() {
-      var v = sel.value;
-      hints.forEach(function (h) {
-        h.hidden = h.getAttribute("data-public-recurrence-hint") !== v;
-      });
-    }
-    sel.addEventListener("change", sync);
-    sync();
-  });
-})();
-</script>
 {% endblock %}
 
 {% block page_scripts %}
-<script src="{{ url_for('static', path='js/created-page.js') }}?v={{ static_version }}"></script>
 <script src="{{ url_for('static', path='js/admin-confirm-dialog.js') }}?v={{ static_version }}"></script>
 {% endblock %}

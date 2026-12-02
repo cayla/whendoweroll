@@ -1,0 +1,158 @@
+{% from "fragments/cal_macros.html" import weekday_header, day_classes, session_classes, session_mark, paging_nav, slot_key, slot_title, skip_grid, player_slot_button %}
+<div id="planner" class="space-y-8">
+  {% if not player.first_saved_at %}
+  <div id="not-responded" class="notice notice-brand flex flex-wrap items-center justify-between gap-3">
+    <span>The DM sees you as <strong>not responded</strong> until you block something.</span>
+    <form method="post" action="{{ base }}/done" hx-post="{{ base }}/done" hx-target="#planner" hx-swap="outerHTML">
+      <input type="hidden" name="start" value="{{ page.start.isoformat() }}">
+      <button type="submit" class="btn-secondary text-xs">I'm free whenever</button>
+    </form>
+  </div>
+  {% endif %}
+
+  {# Side by side on wide screens so the calendar sits higher; stacked on phones. #}
+  <div class="grid gap-8 lg:grid-cols-2 lg:items-start">
+  <section aria-labelledby="rules-heading">
+    <h2 id="rules-heading" class="heading text-lg text-ink">Never works for me</h2>
+
+    {% if rules %}
+    <ul class="mt-3 flex flex-wrap gap-2" aria-label="Your standing rules">
+      {% for rule_id, label in rules %}
+      <li class="rule-chip">
+        <span>{{ label }}</span>
+        <form method="post" action="{{ base }}/rules/{{ rule_id }}/delete"
+              hx-post="{{ base }}/rules/{{ rule_id }}/delete" hx-target="#planner" hx-swap="outerHTML">
+          <input type="hidden" name="start" value="{{ page.start.isoformat() }}">
+          <button type="submit" aria-label="Cancel rule: {{ label }}" title="Cancel this rule">&times;</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="mt-2 text-sm text-muted">No standing rules yet. Quick picks:</p>
+    {% endif %}
+
+    {% if presets %}
+    <div class="mt-3 flex flex-wrap gap-2">
+      {% for key, label in presets %}
+      <form method="post" action="{{ base }}/rules" hx-post="{{ base }}/rules" hx-target="#planner" hx-swap="outerHTML">
+        <input type="hidden" name="preset" value="{{ key }}">
+        <input type="hidden" name="start" value="{{ page.start.isoformat() }}">
+        <button type="submit" class="btn-secondary text-xs">+ {{ label }}</button>
+      </form>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <details class="mt-4 rounded-md border border-line bg-surface p-4">
+      <summary class="cursor-pointer text-sm font-medium text-ink">Build your own rule</summary>
+      <form method="post" action="{{ base }}/rules" hx-post="{{ base }}/rules" hx-target="#planner" hx-swap="outerHTML"
+            class="mt-4 space-y-4">
+        <input type="hidden" name="start" value="{{ page.start.isoformat() }}">
+        <fieldset>
+          <legend class="text-xs font-medium text-muted">Days <span class="font-normal">(none = any day)</span></legend>
+          <div class="mt-1.5 flex flex-wrap gap-1.5">
+            {% for name in WEEKDAY_SHORT %}
+            <label class="choice-chip"><input type="checkbox" name="weekdays" value="{{ loop.index0 }}"><span>{{ name }}</span></label>
+            {% endfor %}
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend class="text-xs font-medium text-muted">Week of the month <span class="font-normal">(rows of a Sun–Sat calendar; none = every week)</span></legend>
+          <div class="mt-1.5 flex flex-wrap gap-1.5">
+            {% for w in range(1, 7) %}
+            <label class="choice-chip"><input type="checkbox" name="weeks" value="{{ w }}"><span>{{ ordinal(w) }}</span></label>
+            {% endfor %}
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend class="text-xs font-medium text-muted">Time of day <span class="font-normal">(none = all day)</span></legend>
+          <div class="mt-1.5 flex flex-wrap gap-1.5">
+            {% for s in slots %}
+            <label class="choice-chip"><input type="checkbox" name="slots" value="{{ s.id }}"><span>{{ s.label }}</span></label>
+            {% endfor %}
+          </div>
+        </fieldset>
+        <button type="submit" class="btn px-4 py-2">Add rule</button>
+      </form>
+    </details>
+  </section>
+
+  <section aria-labelledby="away-heading">
+    <h2 id="away-heading" class="heading text-lg text-ink">I&apos;m away</h2>
+    {% if aways %}
+    <ul class="mt-3 flex flex-wrap gap-2" aria-label="Your times away">
+      {% for away_id, label in aways %}
+      <li class="rule-chip">
+        <span>{{ label }}</span>
+        <form method="post" action="{{ base }}/away/{{ away_id }}/delete"
+              hx-post="{{ base }}/away/{{ away_id }}/delete" hx-target="#planner" hx-swap="outerHTML">
+          <input type="hidden" name="start" value="{{ page.start.isoformat() }}">
+          <button type="submit" aria-label="Cancel: {{ label }}" title="Cancel">&times;</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {# Collapsed by default so the calendar stays near the top; reopens closed after each add. #}
+    <details class="mt-3 rounded-md border border-line bg-surface p-4">
+      <summary class="cursor-pointer text-sm font-medium text-ink">Add time away</summary>
+      <p class="mt-2 text-sm text-muted">Vacation, holidays, crunch at work &mdash; block every time of day between two dates.</p>
+      <form method="post" action="{{ base }}/away" hx-post="{{ base }}/away" hx-target="#planner" hx-swap="outerHTML"
+            class="mt-3 flex flex-wrap items-end gap-2">
+        <input type="hidden" name="start" value="{{ page.start.isoformat() }}">
+        <label class="text-xs text-muted">From
+          <input type="date" name="away_start" required min="{{ today.isoformat() }}" class="form-field !mt-0.5 w-40 text-sm">
+        </label>
+        <label class="text-xs text-muted">Through
+          <input type="date" name="away_end" required min="{{ today.isoformat() }}" class="form-field !mt-0.5 w-40 text-sm">
+        </label>
+        <label class="text-xs text-muted">Note <span class="font-normal">(optional)</span>
+          <input name="note" maxlength="60" placeholder="Holidays" class="form-field !mt-0.5 w-36 text-sm">
+        </label>
+        <button type="submit" class="btn text-xs mb-1.5">Add time away</button>
+      </form>
+    </details>
+  </section>
+  </div>
+
+  <section aria-labelledby="grid-heading" class="space-y-3">
+    <div>
+      <h2 id="grid-heading" class="heading text-lg text-ink">Fine-tune</h2>
+      <p class="text-sm text-muted mt-1">
+        Tap a time to flip it. Hover for its rough hours.
+      </p>
+    </div>
+    {{ slot_key(slot_spans) }}
+    {{ paging_nav(page, base) }}
+    <div class="cal-legend" aria-hidden="true">
+      <span><span class="cal-slot s-free"></span>Free</span>
+      <span><span class="cal-slot s-rule"></span>Blocked by a rule</span>
+      <span><span class="cal-slot s-away"></span>Away</span>
+      <span><span class="cal-slot s-blocked"></span>Blocked this once</span>
+      <span><span class="cal-slot s-exception"></span>Open anyway</span>
+      <span><span class="cal-slot sess-tentative"></span>Tentative session</span>
+      <span><span class="cal-slot sess-locked"></span>Locked session</span>
+    </div>
+    {{ skip_grid("after-player-grid") }}
+    {# Buttons post individually via htmx (see player_slot_button); the form is the no-JS fallback. #}
+    <form method="post" action="{{ base }}/cell">
+      <input type="hidden" name="start" value="{{ page.start.isoformat() }}">
+      <div class="cal">
+        {{ weekday_header() }}
+        {% for week in weeks %}
+          {% for d in week %}
+          <div class="{{ day_classes(d) }}">
+            <span class="cal-date">{{ d.label }}</span>
+            {% for c in d.slots %}
+            {{ player_slot_button(c, base, d.is_past) }}
+            {% endfor %}
+          </div>
+          {% endfor %}
+        {% endfor %}
+      </div>
+    </form>
+    <span id="after-player-grid" tabindex="-1"></span>
+  </section>
+</div>
+{% if refresh_upcoming %}{% with oob=True %}{% include "fragments/player_upcoming.html" %}{% endwith %}{% endif %}
