@@ -14,7 +14,7 @@ from app.services.availability import PRESETS, RuleSpec, add_rule, load_availabi
 from app.services.grid import player_grid
 from app.services.sessions import describe_session, sessions_in_range, slot_label, upcoming_sessions
 from app.services.timeutil import today_in
-from app.templates_setup import templates, timezone_select_options
+from app.templates_setup import templates
 from app.viewing import grid_start, paging, viewer_timezone
 
 router = APIRouter(prefix="/c/{public_id}/p/{token}")
@@ -84,9 +84,9 @@ def player_page(
         session.add(player)
         session.add(campaign)
         session.commit()
-    ctx = _planner_context(request, session, campaign, player, start)
-    ctx["timezone_options"] = timezone_select_options()
-    return templates.TemplateResponse(request, "player.html", ctx)
+    return templates.TemplateResponse(
+        request, "player.html", _planner_context(request, session, campaign, player, start)
+    )
 
 
 @router.post("/cell", response_model=None)

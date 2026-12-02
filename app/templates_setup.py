@@ -1,6 +1,7 @@
 """Single Jinja2 environment shared by all route modules."""
 
 from datetime import datetime
+from functools import cache
 from zoneinfo import available_timezones
 
 from fastapi.templating import Jinja2Templates
@@ -56,6 +57,19 @@ COMMON_TIMEZONES: list[str] = sorted(
     for tz in available_timezones()
     if ("/" in tz and not tz.startswith(("Etc/", "SystemV/", "US/", "Canada/"))) or tz == "UTC"
 )
+
+
+@cache
+def timezone_groups() -> list[tuple[str, list[tuple[str, str]]]]:
+    """Zones grouped by region for compact pickers: ("America", [("America/New_York", "New York"), ...])."""
+    groups: dict[str, list[tuple[str, str]]] = {}
+    for tz in COMMON_TIMEZONES:
+        region, _, city = tz.partition("/")
+        groups.setdefault(region if city else "Other", []).append((tz, _pretty_tz(city or tz).replace("/", " / ")))
+    return list(groups.items())
+
+
+templates.env.globals["timezone_groups"] = timezone_groups
 
 
 def timezone_select_options() -> list[tuple[str, str]]:

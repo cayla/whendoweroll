@@ -71,7 +71,7 @@ html {
     --color-on-btn-primary: #ffffff;
 
     select.form-field,
-    #theme-select {
+    .header-select {
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' viewBox='0 0 24 24' stroke='%2394a3b8' stroke-width='2'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
     }
 
@@ -263,7 +263,7 @@ input.form-field:not([type="checkbox"]):not([type="radio"]) {
  * Shared by form selects and the header theme control.
  */
 select.form-field,
-#theme-select {
+.header-select {
   -webkit-appearance: none;
   -moz-appearance: none;
   appearance: none;
@@ -278,7 +278,7 @@ select.form-field,
 
 /* Header theme control always sits on the dark strip — match html.dark native select styling */
 header {
-  #theme-select {
+  .header-select {
     background-color: var(--color-header-theme-bg);
     color: var(--color-header-theme-fg);
     border-color: var(--color-header-theme-border);
@@ -299,7 +299,7 @@ select.form-field {
   min-height: 2.875rem;
 }
 
-#theme-select {
+.header-select {
   padding: 0.375rem 2.25rem 0.375rem 0.5rem;
   line-height: 1rem;
   font-size: 0.75rem;
@@ -308,7 +308,7 @@ select.form-field {
 }
 
 select.form-field::-ms-expand,
-#theme-select::-ms-expand {
+.header-select::-ms-expand {
   display: none;
 }
 
@@ -818,6 +818,41 @@ select.form-field::-ms-expand,
 
 .admin-confirm-dialog::backdrop {
   background: rgb(0 0 0 / 0.45);
+}
+
+/* Header: logo | campaign name (centered) | timezone + theme. Name drops to its own row on phones. */
+.site-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "logo center controls";
+  align-items: center;
+  column-gap: 1rem;
+}
+
+.site-header-logo { grid-area: logo; white-space: nowrap; }
+.site-header-center { grid-area: center; text-align: center; min-width: 0; }
+.site-header-controls { grid-area: controls; }
+.site-header-center:empty { display: none; }
+
+@media (max-width: 639px) {
+  .site-header {
+    grid-template-columns: auto auto;
+    grid-template-areas:
+      "logo controls"
+      "center center";
+    column-gap: 0.5rem;
+    row-gap: 0.375rem;
+  }
+
+  .site-header-controls {
+    gap: 0.375rem;
+  }
+
+  .site-header-controls .header-select {
+    max-width: 5.75rem;
+    padding-right: 1.625rem;
+    background-position: right 0.25rem center;
+  }
 }
 
 /* --- Calendar grid (player + DM) ------------------------------------------ */

@@ -1,13 +1,12 @@
 {% extends "base.html" %}
-{% from "fragments/cal_macros.html" import tz_notice, tz_override %}
+{% from "fragments/cal_macros.html" import tz_notice %}
 {% block title %}{{ player.name }} &middot; {{ campaign.name }}{% endblock %}
-{% block subtitle %}{{ campaign.name }}{% endblock %}
+{% block header_center %}{{ campaign.name }}{% endblock %}
 
 {% block content %}
 <div class="space-y-8">
   <header>
-    <p class="text-sm text-muted m-0">{{ campaign.name }}</p>
-    <h1 class="heading text-3xl text-brand-fg mt-1">Hi, {{ player.name }}</h1>
+    <h1 class="heading text-3xl text-brand-fg">Hi, {{ player.name }}</h1>
     <p class="mt-2 text-muted max-w-2xl">
       Block out the times that never work for you. Anything you leave open counts as free.
       Start with the broad strokes, then tap single days to fine-tune.
@@ -33,7 +32,5 @@
   {% endif %}
 
   {% include "fragments/player_planner.html" %}
-
-  {{ tz_override(campaign, viewer_tz, timezone_options, base) }}
 </div>
 {% endblock %}

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "fragments/cal_macros.html" import weekday_header, day_classes, session_classes, session_mark, paging_nav, tz_notice %}
 {% block title %}DM &middot; {{ campaign.name }}{% endblock %}
-{% block subtitle %}DM view{% endblock %}
+{% block header_center %}{{ campaign.name }} <span class="text-[color:var(--color-header-muted)] font-normal">&middot; DM</span>{% endblock %}
 
 {% block content %}
 {% set public_url = base_url ~ "/c/" ~ campaign.public_id %}

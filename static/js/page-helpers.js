@@ -27,6 +27,22 @@
     el.classList.remove("hidden");
   });
 
+  // Header timezone picker: show the detected zone before the server knows it; save on change.
+  var viewerSelect = document.querySelector("[data-viewer-tz-select]");
+  if (viewerSelect) {
+    if (viewerSelect.getAttribute("data-tz-known") !== "1" && viewerTz) {
+      for (var j = 0; j < viewerSelect.options.length; j++) {
+        if (viewerSelect.options[j].value === viewerTz) {
+          viewerSelect.value = viewerTz;
+          break;
+        }
+      }
+    }
+    viewerSelect.addEventListener("change", function () {
+      if (viewerSelect.form) viewerSelect.form.requestSubmit();
+    });
+  }
+
   // Home page: preselect the browser's timezone in the create form.
   var tzSelect = document.querySelector("[data-detect-tz]");
   if (tzSelect && browserTz) {
