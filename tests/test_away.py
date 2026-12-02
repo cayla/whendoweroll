@@ -97,3 +97,12 @@ def test_finished_time_away_drops_off_the_list(client, engine):
         s.add(AwayRange(player_id=1, start=today - timedelta(days=9), end=today - timedelta(days=2), note="Old trip"))
         s.commit()
     assert "Old trip" not in client.get(c.player(0)).text
+
+
+def test_away_form_starts_collapsed(client):
+    c = create_campaign_via_form(client)
+    page = client.get(c.player(0)).text
+    section = page[page.index('aria-labelledby="away-heading"') : page.index('aria-labelledby="grid-heading"')]
+    assert '<details class="mt-3' in section
+    assert "<details open" not in section
+    assert 'name="away_start"' in section.split("<details", 1)[1]  # the form lives inside the toggle
