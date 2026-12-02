@@ -18,6 +18,20 @@ def test_create_redirects_to_dm_page_with_short_plain_links(client):
     assert all(len(t) == 8 for t in c.player_tokens)
     r = client.get(c.admin + "?new=1")
     assert "bookmark it" in r.text
+    assert '<details class="dm-guide" id="guide" open>' in r.text
+
+
+def test_guide_is_collapsed_but_available_later(client):
+    c = create_campaign_via_form(client)
+    r = client.get(c.admin).text
+    assert '<details class="dm-guide" id="guide" >' in r
+    assert "Getting started" in r
+    assert "bookmark it" not in r
+    # Every step links to a section that exists on the page.
+    import re
+
+    for anchor in re.findall(r'<li><a href="#(\w+)">', r):
+        assert f'id="{anchor}"' in r
 
 
 def test_create_validation(client):

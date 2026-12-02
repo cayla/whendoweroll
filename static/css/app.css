@@ -855,6 +855,88 @@ select.form-field::-ms-expand,
   }
 }
 
+/* Anchor jumps land below the sticky header (taller on phones, where it wraps). */
+main [id] {
+  scroll-margin-top: 7.5rem;
+}
+
+/* DM getting-started guide: "?" toggle pinned to the header's top-right. */
+.dm-header {
+  position: relative;
+}
+
+.dm-guide-toggle {
+  position: absolute;
+  top: 0.25rem;
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--color-line);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  &:hover {
+    color: var(--color-ink);
+    border-color: var(--color-brand);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+}
+
+.dm-guide[open] .dm-guide-toggle {
+  background: var(--color-btn-primary);
+  border-color: var(--color-btn-primary);
+  color: var(--color-on-btn-primary);
+}
+
+.dm-guide[open] .dm-guide-body {
+  animation: dm-guide-in 180ms ease-out;
+}
+
+@keyframes dm-guide-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.dm-guide-steps {
+  margin: 0.75rem 0;
+  padding-left: 1.25rem;
+  list-style: decimal;
+  line-height: 1.5;
+
+  li + li {
+    margin-top: 0.375rem;
+  }
+
+  a {
+    font-weight: 600;
+    color: var(--color-brand-fg);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+
+    &:hover {
+      color: var(--color-brand-fg-hover);
+    }
+  }
+}
+
 /* --- Calendar grid (player + DM) ------------------------------------------ */
 :root {
   --cal-free: color-mix(in srgb, var(--color-brand) 16%, var(--color-surface));
@@ -1231,6 +1313,7 @@ html.dark {
 @media (prefers-reduced-motion: reduce) {
   .cal-slot,
   .cell-dialog[open],
+  .dm-guide[open] .dm-guide-body,
   .public-party {
     transition: none;
     animation: none;

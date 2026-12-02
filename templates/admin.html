@@ -6,22 +6,36 @@
 {% block content %}
 {% set public_url = base_url ~ "/c/" ~ campaign.public_id %}
 <div class="space-y-12">
-  {% if just_created or just_restored %}
-  <div class="notice notice-brand">
-    <strong>{{ 'Campaign restored.' if just_restored else 'Your campaign is ready.' }}</strong>
-    This page is your DM link &mdash; bookmark it. Anyone with it can run the campaign.
-    Send each player their link from the roster below.
-  </div>
-  {% endif %}
-
-  <header>
-    <h1 class="heading text-3xl md:text-4xl text-brand-fg">{{ campaign.name }}</h1>
+  <header class="dm-header">
+    <h1 class="heading text-3xl md:text-4xl text-brand-fg pr-12">{{ campaign.name }}</h1>
     <p class="mt-2 text-sm text-muted">
       {{ campaign.timezone | pretty_tz }} &middot;
       {{ responded_count }} of {{ players | length }} player{{ '' if players | length == 1 else 's' }} responded &middot;
       <a class="underline hover:text-ink" href="/c/{{ campaign.public_id }}">Public page</a>
     </p>
     {{ tz_notice(campaign) }}
+
+    <details class="dm-guide" id="guide" {% if just_created or just_restored %}open{% endif %}>
+      <summary class="dm-guide-toggle" aria-label="How this page works" title="How this page works">?</summary>
+      <div class="dm-guide-body notice notice-brand mt-4">
+        {% if just_created or just_restored %}
+        <p class="m-0">
+          <strong>{{ 'Campaign restored.' if just_restored else 'Your campaign is ready.' }}</strong>
+          This page is your DM link &mdash; bookmark it. Anyone with it can run the campaign.
+        </p>
+        {% else %}
+        <p class="m-0"><strong>Getting started</strong></p>
+        {% endif %}
+        <ol class="dm-guide-steps">
+          <li><a href="#times">Tweak the times of day</a> &mdash; rename them or adjust their rough hours to fit your group.</li>
+          <li><a href="#settings">Check your settings</a> &mdash; usual session length and the campaign's timezone.</li>
+          <li><a href="#players">Share links with players</a> &mdash; each player gets their own and blocks out the times that never work.</li>
+          <li><a href="#grid">Watch who's free</a> &mdash; the grid fills in as players respond. Tap a time to see who's out, then pencil it in or lock it.</li>
+          <li><a href="#sharing">Share the calendar</a> &mdash; players can subscribe so sessions show up on their own calendars.</li>
+        </ol>
+        <p class="m-0 text-xs text-muted">Open this again any time with the <strong>?</strong> button.</p>
+      </div>
+    </details>
   </header>
 
   <section id="sessions" aria-labelledby="sessions-heading">
@@ -62,7 +76,7 @@
     {% endif %}
   </section>
 
-  <section aria-labelledby="grid-heading" class="space-y-3">
+  <section id="grid" aria-labelledby="grid-heading" class="space-y-3">
     <div>
       <h2 id="grid-heading" class="heading text-xl text-ink">Who's free</h2>
       <p class="text-sm text-muted mt-1">
@@ -224,7 +238,7 @@
     </form>
   </section>
 
-  <section aria-labelledby="sharing-heading">
+  <section id="sharing" aria-labelledby="sharing-heading">
     <h2 id="sharing-heading" class="heading text-xl text-ink">Calendar &amp; backup</h2>
     <div class="mt-4 space-y-4 text-sm">
       <div class="flex gap-2 max-w-xl">
