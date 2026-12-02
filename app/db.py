@@ -26,28 +26,55 @@ engine = create_engine(
     connect_args={"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {},
 )
 
-# Tables from the v1 slot/consensus model. v2 does not migrate v1 data.
-_V1_TABLES = ("occurrence_opt_out", "availability", "slot", "player", "campaign")
+# Every table either layout might have, children first so drops respect foreign keys.
+_RESETTABLE_TABLES = (
+    "occurrence_opt_out",
+    "availability",
+    "slot",
+    "cell_override",
+    "block_rule",
+    "game_session",
+    "day_slot",
+    "player",
+    "campaign",
+)
 
 
-def drop_v1_schema(eng) -> bool:
-    """Drop v1 tables if this database still has the v1 layout.
+def _outdated_layout(eng) -> str | None:
+    """Name the old layout this database still has, if any.
 
-    Detected by the v1-only ``slot`` table or the v1 ``campaign.admin_secret_hash``
-    column. Returns True when anything was dropped.
+    - ``v1``: the slot/consensus model (``slot`` table or ``campaign.admin_secret_hash``).
+    - ``v2 draft``: pre-release v2 from before times of day became per-campaign rows
+      (``cell_override`` / ``game_session`` have ``slot`` instead of ``slot_id``).
     """
     insp = inspect(eng)
     tables = set(insp.get_table_names())
-    is_v1 = "slot" in tables
-    if not is_v1 and "campaign" in tables:
-        is_v1 = "admin_secret_hash" in {c["name"] for c in insp.get_columns("campaign")}
-    if not is_v1:
+
+    def cols(table: str) -> set[str]:
+        return {c["name"] for c in insp.get_columns(table)} if table in tables else set()
+
+    if "slot" in tables or "admin_secret_hash" in cols("campaign"):
+        return "v1"
+    if any("slot" in cols(t) and "slot_id" not in cols(t) for t in ("cell_override", "game_session")):
+        return "v2 draft"
+    return None
+
+
+def drop_outdated_schema(eng) -> bool:
+    """Drop all app tables if the database has a layout v2 can't use. Returns True if it did.
+
+    Neither old layout is migrated: v1 data was intentionally dropped for v2, and the
+    v2 draft layout only ever existed in pre-release builds.
+    """
+    layout = _outdated_layout(eng)
+    if layout is None:
         return False
+    tables = set(inspect(eng).get_table_names())
     with eng.begin() as conn:
-        for table in _V1_TABLES:
+        for table in _RESETTABLE_TABLES:
             if table in tables:
                 conn.execute(text(f'DROP TABLE "{table}"'))
-    logger.warning("Dropped v1 schema tables; v1 campaigns are not carried into v2.")
+    logger.warning("Dropped %s schema tables; their data is not carried over.", layout)
     return True
 
 
@@ -55,7 +82,7 @@ def init_db() -> None:
     # Importing models registers them on SQLModel.metadata before create_all.
     from app import models  # noqa: F401
 
-    drop_v1_schema(engine)
+    drop_outdated_schema(engine)
     SQLModel.metadata.create_all(engine)
 
 

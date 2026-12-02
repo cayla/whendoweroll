@@ -96,7 +96,9 @@ Campaign** on the home page and you'll land on its DM page with fresh links.
 
 Upgrading from v1: on startup the app drops the v1 tables (`campaign`,
 `player`, `slot`, `availability`, `occurrence_opt_out`) if it finds them.
-v1 campaigns and v1 backups are not carried over.
+v1 campaigns and v1 backups are not carried over. Databases from early
+pre-release v2 builds (before times of day were configurable) are reset the
+same way.
 
 ## Frontend (Tailwind CSS)
 
