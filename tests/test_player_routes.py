@@ -54,7 +54,7 @@ def test_cell_toggle_without_htmx_redirects(client):
     )
     assert r.status_code == 303
     page = client.get(c.player(0))
-    assert re.search(rf'value="{day.isoformat()}\|{c.slot("evening")}"\s+class="cal-slot s-blocked', page.text)
+    assert re.search(rf'value="{day.isoformat()}\|{c.slot("evening")}"[^>]*class="cal-slot s-blocked', page.text)
 
 
 def test_cell_rejects_past_and_junk(client):
@@ -83,3 +83,28 @@ def test_paging_never_goes_before_this_week(client):
     assert "Earlier" not in r.text
     r = client.get(c.player(0) + "?start=not-a-date")
     assert r.status_code == 200
+
+
+def test_htmx_tap_returns_only_that_slot(client):
+    c = create_campaign_via_form(client)
+    day = (today_in("America/New_York") + timedelta(days=3)).isoformat()
+    cell = f"{day}|{c.slot('evening')}"
+
+    first = client.post(c.player(0) + "/cell", data={"cell": cell}, headers=HX)
+    assert first.status_code == 200
+    assert first.text.count("<button") == 1
+    assert 'class="cal-slot s-blocked' in first.text
+    assert 'hx-target="this"' in first.text
+    assert len(first.content) < 2000
+    # First answer ever: the "not responded" banner is removed out-of-band.
+    assert '<div id="not-responded" hx-swap-oob="delete">' in first.text
+
+    second = client.post(c.player(0) + "/cell", data={"cell": cell}, headers=HX)
+    assert 'class="cal-slot s-free' in second.text
+    assert "hx-swap-oob" not in second.text
+
+
+def test_pages_are_gzipped(client):
+    c = create_campaign_via_form(client)
+    r = client.get(c.player(0), headers={"Accept-Encoding": "gzip"})
+    assert r.headers.get("content-encoding") == "gzip"

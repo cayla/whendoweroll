@@ -23,6 +23,50 @@
     viewerTz = browserTz;
   }
 
+  // Timezone pickers: the server sends only the current choice; fill in the rest from the
+  // browser's own list (Intl.supportedValuesOf) so ~40 KB of <option>s never cross the wire.
+  // "grouped" = region optgroups with city labels (header); "flat" = full names (forms).
+  function fillTimezones(select) {
+    var zones = [];
+    try {
+      zones = Intl.supportedValuesOf("timeZone");
+    } catch (e) {
+      return; // very old browser: keep the server's single option
+    }
+    zones = zones.filter(function (z) {
+      return z === "UTC" || (z.indexOf("/") > 0 && !/^(Etc|SystemV|US|Canada)\//.test(z));
+    });
+    var current = select.value;
+    if (current && current !== "auto" && zones.indexOf(current) === -1) zones.push(current);
+    zones.sort();
+    var pretty = function (z) {
+      return z.replace(/_/g, " ");
+    };
+    var grouped = select.getAttribute("data-tz-fill") === "grouped";
+    Array.prototype.slice.call(select.options).forEach(function (o) {
+      if (!o.hasAttribute("data-keep")) o.remove();
+    });
+    var groups = {};
+    var frag = document.createDocumentFragment();
+    zones.forEach(function (z) {
+      var opt = new Option(grouped ? pretty(z.split("/").slice(1).join(" / ") || z) : pretty(z), z);
+      if (!grouped) {
+        frag.appendChild(opt);
+        return;
+      }
+      var region = z.indexOf("/") > 0 ? z.split("/")[0] : "Other";
+      if (!groups[region]) {
+        groups[region] = document.createElement("optgroup");
+        groups[region].label = region;
+        frag.appendChild(groups[region]);
+      }
+      groups[region].appendChild(opt);
+    });
+    select.appendChild(frag);
+    select.value = current;
+  }
+  document.querySelectorAll("select[data-tz-fill]").forEach(fillTimezones);
+
   document.querySelectorAll("[data-tz-notice]").forEach(function (el) {
     var campaignTz = el.getAttribute("data-campaign-tz");
     if (!viewerTz || !campaignTz || viewerTz === campaignTz) return;

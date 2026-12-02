@@ -57,3 +57,16 @@
 {% macro skip_grid(target) -%}
 <a href="#{{ target }}" class="skip-link">Skip past the calendar</a>
 {%- endmacro %}
+
+{# One tappable slot on the player grid. It posts on its own and swaps only itself. #}
+{% macro player_slot_button(c, base, disabled=False) -%}
+{% set blocked = c.state in ('rule', 'blocked') %}
+<button type="submit" name="cell" value="{{ c.day.isoformat() }}|{{ c.slot.id }}"
+        hx-post="{{ base }}/cell" hx-target="this" hx-swap="outerHTML"
+        class="cal-slot s-{{ c.state }}{{ session_classes(c) }}"
+        title="{{ slot_title(c, 'blocked' if blocked else 'free') }}"
+        aria-label="{{ c.day | day_label }} {{ c.slot.label }}, {{ c.span }}: {{ 'blocked' if blocked else 'free' }}{% if c.session %}, {{ c.session.status }} session{% endif %}{% if c.conflict %} you have blocked{% endif %}"
+        {% if disabled %}disabled{% endif %}>
+  <span class="cal-slot-label">{{ c.slot.label }}</span>{{ session_mark(c) }}
+</button>
+{%- endmacro %}

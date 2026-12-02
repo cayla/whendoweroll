@@ -12,9 +12,9 @@ from app.db import commit_with_retry, get_session
 from app.deps import require_player, touch
 from app.models import BlockRule, Campaign, Player
 from app.services.availability import RuleSpec, add_rule, load_availability, mark_responded, presets, toggle_cell
-from app.services.grid import GridContext, player_grid
+from app.services.grid import GridContext, player_cell, player_grid
 from app.services.sessions import describe_session, sessions_in_range, upcoming_sessions
-from app.services.slots import campaign_slots, span_text
+from app.services.slots import campaign_slots, get_slot, span_text
 from app.services.timeutil import today_in
 from app.templates_setup import templates
 from app.viewing import grid_start, paging, viewer_timezone
@@ -117,12 +117,31 @@ def toggle_cell_route(
         slot_id = int(slot_s)
     except ValueError:
         raise HTTPException(status_code=400, detail="Bad day or time slot") from None
-    if slot_id not in {sl.id for sl in campaign_slots(session, campaign)}:
+    slot = get_slot(session, campaign, slot_id)
+    if slot is None:
         raise HTTPException(status_code=400, detail="Bad day or time slot")
     if the_day < today_in(campaign.timezone):
         raise HTTPException(status_code=400, detail="That day has already passed")
-    return _after_change(
-        request, session, campaign, player, start, lambda: toggle_cell(session, player, the_day, slot_id)
+    if not request.headers.get("HX-Request"):
+        return _after_change(
+            request, session, campaign, player, start, lambda: toggle_cell(session, player, the_day, slot_id)
+        )
+
+    # htmx: send back just the tapped button (~1 KB) instead of the whole planner.
+    first_response = player.first_saved_at is None
+    commit_with_retry(session, lambda: toggle_cell(session, player, the_day, slot_id))
+    avail = load_availability(session, [player.id])[player.id]  # type: ignore[index]
+    gs = sessions_in_range(session, campaign, the_day, the_day).get((the_day, slot_id))
+    cell_vm = player_cell(the_day, slot, avail, gs)
+    cell_vm.span = span_text(slot, the_day, campaign.timezone, viewer_timezone(request))
+    return templates.TemplateResponse(
+        request,
+        "fragments/player_cell.html",
+        {
+            "cell": cell_vm,
+            "base": _base(campaign.public_id, player.token),
+            "first_response": first_response,
+        },
     )
 
 

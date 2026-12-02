@@ -91,11 +91,8 @@
 
       <div>
         <label class="block text-sm font-medium text-ink" for="create-campaign-timezone">Timezone</label>
-        <select id="create-campaign-timezone" name="timezone" required class="form-field" data-detect-tz>
-          <option value="" disabled {% if not default_tz %}selected{% endif %} hidden>Select a timezone</option>
-          {% for value, label in timezone_options %}
-            <option value="{{ value }}" {% if value == default_tz %}selected{% endif %}>{{ label }}</option>
-          {% endfor %}
+        <select id="create-campaign-timezone" name="timezone" required class="form-field" data-detect-tz data-tz-fill="flat">
+          <option value="{{ default_tz }}" selected>{{ default_tz | pretty_tz }}</option>
         </select>
         <p class="mt-1 text-sm text-muted">Picked from your browser. Session times are shown in this zone.</p>
       </div>

@@ -28,13 +28,16 @@ def test_public_status_states(client):
 
 
 def test_header_picker_auto_vs_manual(client):
+    """The server sends only the current choice; the browser fills in the full zone list."""
     c = create_campaign_via_form(client)
     client.cookies.set("whendoweroll_viewer_tz", "Europe/Berlin")
     page = client.get(f"/c/{c.public_id}").text
-    assert 'value="auto" data-auto-option selected>Auto &middot; Berlin' in page
+    assert 'data-auto-option data-keep selected>Auto &middot; Berlin' in page
+    picker = page[page.index('id="viewer-tz-select"') : page.index("</select>", page.index('id="viewer-tz-select"'))]
+    assert picker.count("<option") == 1
     client.cookies.set("whendoweroll_viewer_tz_mode", "manual")
     page = client.get(f"/c/{c.public_id}").text
-    assert 'value="auto" data-auto-option >Auto</option>' in page
+    assert 'data-auto-option data-keep >Auto</option>' in page
     assert '<option value="Europe/Berlin" selected>Berlin</option>' in page
 
 

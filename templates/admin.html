@@ -229,10 +229,8 @@
         <input name="name" required maxlength="80" value="{{ campaign.name }}" class="form-field">
       </label>
       <label class="block text-sm font-medium text-ink">Campaign timezone
-        <select name="timezone" class="form-field" aria-describedby="tz-change-hint">
-          {% for value, label in timezone_options %}
-          <option value="{{ value }}" {% if value == campaign.timezone %}selected{% endif %}>{{ label }}</option>
-          {% endfor %}
+        <select name="timezone" class="form-field" aria-describedby="tz-change-hint" data-tz-fill="flat">
+          <option value="{{ campaign.timezone }}" selected>{{ campaign.timezone | pretty_tz }}</option>
         </select>
       </label>
       <label class="block text-sm font-medium text-ink">Usual session length (hours)

@@ -80,22 +80,22 @@ def _build(ctx: GridContext, make_cell) -> list[list[DayCell]]:
     return weeks
 
 
+def player_cell(day: date, slot: DaySlot, avail: PlayerAvailability, gs: GameSession | None) -> SlotCell:
+    return SlotCell(
+        day=day,
+        slot=slot,
+        session=gs,
+        state=avail.state(day, slot.id),  # type: ignore[arg-type]
+        conflict=gs is not None and avail.is_blocked(day, slot.id),  # type: ignore[arg-type]
+    )
+
+
 def player_grid(
     ctx: GridContext,
     avail: PlayerAvailability,
     sessions: dict[tuple[date, int], GameSession],
 ) -> list[list[DayCell]]:
-    def make(day: date, slot: DaySlot) -> SlotCell:
-        gs = sessions.get((day, slot.id))  # type: ignore[arg-type]
-        return SlotCell(
-            day=day,
-            slot=slot,
-            session=gs,
-            state=avail.state(day, slot.id),  # type: ignore[arg-type]
-            conflict=gs is not None and avail.is_blocked(day, slot.id),  # type: ignore[arg-type]
-        )
-
-    return _build(ctx, make)
+    return _build(ctx, lambda day, slot: player_cell(day, slot, avail, sessions.get((day, slot.id))))
 
 
 def dm_grid(

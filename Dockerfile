@@ -27,6 +27,7 @@ COPY templates ./templates
 COPY static ./static
 COPY --from=assets /build/static/css/tailwind.css ./static/css/tailwind.css
 COPY tests ./tests
+COPY test-campaign-export.json ./
 CMD ["pytest"]
 
 # Production image (default stage for `docker build` with no --target).

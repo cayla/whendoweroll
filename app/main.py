@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -29,6 +30,8 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="When Do We Roll", lifespan=lifespan)
 app.add_middleware(StaticCacheControlMiddleware)
+# Pages are repetitive grid markup and shrink ~10x; Fly's proxy doesn't compress for us.
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 
 @app.exception_handler(404)

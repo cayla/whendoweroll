@@ -11,7 +11,7 @@ from app.db import get_session
 from app.services.campaign_io import CampaignError, create_campaign, import_campaign, parse_player_names
 from app.services.timeutil import is_valid_timezone
 from app.settings import new_campaigns_disabled
-from app.templates_setup import templates, timezone_select_options
+from app.templates_setup import templates
 from app.viewing import AUTO, safe_next, set_viewer_timezone, use_browser_timezone
 
 router = APIRouter()
@@ -22,7 +22,6 @@ _FALLBACK_TZ = "America/New_York"
 
 def _landing_context(*, disabled: bool) -> dict[str, Any]:
     return {
-        "timezone_options": timezone_select_options(),
         "default_tz": _FALLBACK_TZ,
         "new_campaigns_disabled": disabled,
     }

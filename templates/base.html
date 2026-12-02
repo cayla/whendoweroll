@@ -26,17 +26,13 @@
         <label for="viewer-tz-select" class="sr-only">Your timezone</label>
         <select id="viewer-tz-select" name="timezone" class="header-select max-w-[8.5rem] rounded-md border text-xs font-medium shadow-sm"
                 title="Your timezone. Campaign runs on {{ campaign.timezone | pretty_tz }}."
-                data-viewer-tz-select>
+                data-viewer-tz-select data-tz-fill="grouped">
+          {# Only the current choice is sent; page-helpers.js adds the rest from the browser's own list. #}
           {% set tz_manual = viewer_timezone_is_manual(request) %}
-          {% set current_tz = viewer_tz if tz_manual else "auto" %}
-          <option value="auto" data-auto-option {% if not tz_manual %}selected{% endif %}>Auto{% if viewer_tz and not tz_manual %} &middot; {{ viewer_tz.split('/')[-1] | pretty_tz }}{% endif %}</option>
-          {% for region, zones in timezone_groups() %}
-          <optgroup label="{{ region }}">
-            {% for value, city in zones %}
-            <option value="{{ value }}" {% if value == current_tz %}selected{% endif %}>{{ city }}</option>
-            {% endfor %}
-          </optgroup>
-          {% endfor %}
+          <option value="auto" data-auto-option data-keep {% if not tz_manual %}selected{% endif %}>Auto{% if viewer_tz and not tz_manual %} &middot; {{ viewer_tz.split('/')[-1] | pretty_tz }}{% endif %}</option>
+          {% if tz_manual and viewer_tz %}
+          <option value="{{ viewer_tz }}" selected>{{ viewer_tz.split('/')[-1] | pretty_tz }}</option>
+          {% endif %}
         </select>
         <noscript><button type="submit" class="text-xs underline">Set</button></noscript>
       </form>

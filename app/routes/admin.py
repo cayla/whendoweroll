@@ -42,7 +42,7 @@ from app.services.slots import (
     update_slot,
 )
 from app.services.timeutil import is_valid_timezone, today_in
-from app.templates_setup import templates, timezone_select_options
+from app.templates_setup import templates
 from app.viewing import grid_start, paging, viewer_timezone
 
 router = APIRouter(prefix="/c/{public_id}/admin/{key}")
@@ -132,7 +132,6 @@ def admin_page(
         "patterns": suggest_patterns(players, avail, slots, today),
         "upcoming": upcoming,
         "viewer_tz": viewer_tz,
-        "timezone_options": timezone_select_options(),
         "just_created": bool(new),
         "just_restored": bool(restored),
         "guide_open": _guide_open(request, campaign, first_visit=bool(new or restored)),
