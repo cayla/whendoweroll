@@ -1,3 +1,4 @@
 {% from "fragments/cal_macros.html" import player_slot_button %}
 {{ player_slot_button(cell, base) }}
 {% if first_response %}<div id="not-responded" hx-swap-oob="delete"></div>{% endif %}
+{% with oob=True %}{% include "fragments/player_upcoming.html" %}{% endwith %}

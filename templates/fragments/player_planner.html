@@ -146,3 +146,4 @@
     <span id="after-player-grid" tabindex="-1"></span>
   </section>
 </div>
+{% if refresh_upcoming %}{% with oob=True %}{% include "fragments/player_upcoming.html" %}{% endwith %}{% endif %}

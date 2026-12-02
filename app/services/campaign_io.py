@@ -1,6 +1,6 @@
 """Create, export, import, and delete campaigns."""
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from sqlmodel import Session, select
@@ -18,8 +18,9 @@ from app.models import (
     utcnow,
 )
 from app.services.availability import RuleSpec, delete_player_data
+from app.services.sessions import MAX_DAYS_AHEAD, MAX_HOURS, MIN_HOURS
 from app.services.slots import SlotError, add_slot, campaign_slots, create_default_slots
-from app.services.timeutil import is_valid_timezone, parse_hhmm
+from app.services.timeutil import ensure_utc, is_valid_timezone, parse_hhmm, today_in
 
 EXPORT_FORMAT = "whendoweroll-campaign"
 EXPORT_VERSION = 2
@@ -185,12 +186,31 @@ def _day(value: Any) -> date:
         raise CampaignError(f"Bad date: {value!r}") from None
 
 
+def _list(obj: dict, key: str, where: str) -> list:
+    value = obj.get(key)
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise CampaignError(f"Backup has a bad {where}.{key} (expected a list)")
+    return value
+
+
 def import_campaign(session: Session, payload: Any) -> Campaign:
     """Build a brand-new campaign (fresh links) from an export payload.
 
     Never touches the campaign the file came from: the public id is shared with
-    every player, so it is not proof of ownership.
+    every player, so it is not proof of ownership. Anything malformed becomes a
+    ``CampaignError`` (a 400), never a crash.
     """
+    try:
+        return _import_campaign(session, payload)
+    except CampaignError:
+        raise
+    except (TypeError, ValueError, AttributeError, OverflowError) as exc:
+        raise CampaignError(f"This backup file looks damaged or hand-edited ({exc})") from exc
+
+
+def _import_campaign(session: Session, payload: Any) -> Campaign:
     if not isinstance(payload, dict) or payload.get("format") != EXPORT_FORMAT:
         raise CampaignError("Not a When Do We Roll backup")
     if payload.get("version") != EXPORT_VERSION:
@@ -208,37 +228,39 @@ def import_campaign(session: Session, payload: Any) -> Campaign:
         default_slots=not raw_slots,
     )
     try:
-        for rs in raw_slots or []:
+        for rs in _list(payload, "slots", "backup"):
             add_slot(session, campaign, _req(rs, "label", str, "slot"), str(rs.get("start")), str(rs.get("end")))
     except SlotError as exc:
         raise CampaignError(str(exc)) from exc
     by_name = {sl.label.lower(): sl.id for sl in campaign_slots(session, campaign)}
     hours = c.get("default_session_hours")
-    if isinstance(hours, int | float) and 0.5 <= hours <= 16:
+    if isinstance(hours, int | float) and MIN_HOURS <= hours <= MAX_HOURS:
         campaign.default_session_hours = float(hours)
 
     for raw in players:
         player = add_player(session, campaign, _req(raw, "name", str, "player"))
         if isinstance(raw.get("responded_at"), str):
             try:
-                player.first_saved_at = datetime.fromisoformat(raw["responded_at"])
+                player.first_saved_at = ensure_utc(datetime.fromisoformat(raw["responded_at"]))
             except ValueError:
                 player.first_saved_at = utcnow()
-        for r in raw.get("rules") or []:
+        for r in _list(raw, "rules", "player"):
             if not isinstance(r, dict):
                 continue
-            slot_ids = [_slot_id(by_name, name) for name in r.get("slots") or []]
-            spec = RuleSpec.from_values(r.get("weekdays") or [], r.get("weeks") or [], slot_ids, by_name.values())
+            slot_ids = [_slot_id(by_name, name) for name in _list(r, "slots", "rule")]
+            spec = RuleSpec.from_values(
+                _list(r, "weekdays", "rule"), _list(r, "weeks", "rule"), slot_ids, by_name.values()
+            )
             if not spec.is_empty:
                 session.add(BlockRule(player_id=player.id, **spec.to_columns()))  # type: ignore[arg-type]
         seen: set[tuple[date, int]] = set()
-        for o in raw.get("overrides") or []:
+        for o in _list(raw, "overrides", "player"):
             key = (_day(_req(o, "day", str, "override")), _slot_id(by_name, o.get("slot")))
             if key in seen:
                 continue
             seen.add(key)
             session.add(CellOverride(player_id=player.id, day=key[0], slot_id=key[1], blocked=bool(o.get("blocked"))))  # type: ignore[arg-type]
-        for a in raw.get("away") or []:
+        for a in _list(raw, "away", "player"):
             first, last = _day(_req(a, "start", str, "away")), _day(_req(a, "end", str, "away"))
             if last < first:
                 raise CampaignError(f"Away range ends before it starts: {first} – {last}")
@@ -246,13 +268,18 @@ def import_campaign(session: Session, payload: Any) -> Campaign:
             session.add(AwayRange(player_id=player.id, start=first, end=last, note=note))  # type: ignore[arg-type]
 
     seen_sessions: set[tuple[date, int]] = set()
-    for s in payload.get("sessions") or []:
+    latest = today_in(campaign.timezone) + timedelta(days=MAX_DAYS_AHEAD)
+    for s in _list(payload, "sessions", "backup"):
         key = (_day(_req(s, "day", str, "session")), _slot_id(by_name, s.get("slot")))
+        if key[0] > latest:
+            raise CampaignError(f"Session on {key[0]} is more than two years out")
         if key in seen_sessions:
             continue
         seen_sessions.add(key)
         status = SessionStatus.locked if s.get("status") == SessionStatus.locked else SessionStatus.tentative
         hours = s.get("duration_hours")
+        if not (isinstance(hours, int | float) and MIN_HOURS <= hours <= MAX_HOURS):
+            hours = campaign.default_session_hours
         hm = parse_hhmm(str(s.get("start_local") or "")) or (18, 0)
         session.add(
             GameSession(
@@ -260,7 +287,7 @@ def import_campaign(session: Session, payload: Any) -> Campaign:
                 day=key[0],
                 slot_id=key[1],
                 start_local=f"{hm[0]:02d}:{hm[1]:02d}",
-                duration_hours=float(hours) if isinstance(hours, int | float) else campaign.default_session_hours,
+                duration_hours=float(hours),
                 status=status,
                 note=str(s.get("note") or "")[:200],
             )

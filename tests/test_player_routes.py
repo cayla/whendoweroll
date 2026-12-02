@@ -44,6 +44,7 @@ def test_custom_rule_and_validation(client):
     # All four times of day with nothing else would block everything: rejected.
     r = client.post(c.player(0) + "/rules", data={"slots": list(c.slots.values())})
     assert r.status_code == 400
+    assert "block every time on every day" in r.text
 
 
 def test_cell_toggle_without_htmx_redirects(client):
@@ -101,7 +102,8 @@ def test_htmx_tap_returns_only_that_slot(client):
 
     second = client.post(c.player(0) + "/cell", data={"cell": cell}, headers=HX)
     assert 'class="cal-slot s-free' in second.text
-    assert "hx-swap-oob" not in second.text
+    assert 'hx-swap-oob="delete"' not in second.text  # banner is already gone
+    assert '<section id="on-calendar"' in second.text  # the "On the calendar" list refreshes too
 
 
 def test_pages_are_gzipped(client):

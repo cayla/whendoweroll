@@ -36,6 +36,20 @@ def _base(public_id: str, token: str) -> str:
     return f"/c/{public_id}/p/{token}"
 
 
+def _upcoming(session, campaign, today, avail, slots, viewer_tz) -> list[dict[str, Any]]:
+    """The player's "On the calendar" list, flagging sessions they've blocked."""
+    slot_by_id = {sl.id: sl for sl in slots}
+    return [
+        {
+            "session": gs,
+            "when": describe_session(gs, campaign.timezone, viewer_tz),
+            "slot": slot_by_id[gs.slot_id].label,
+            "blocked": avail.is_blocked(gs.day, gs.slot_id),
+        }
+        for gs in upcoming_sessions(session, campaign, today, limit=4)
+    ]
+
+
 def _planner_context(
     request: Request, session: Session, campaign: Campaign, player: Player, start_raw: str | None
 ) -> dict[str, Any]:
@@ -52,16 +66,7 @@ def _planner_context(
     ).all()
     viewer_tz = viewer_timezone(request)
     slots = campaign_slots(session, campaign)
-    slot_by_id = {sl.id: sl for sl in slots}
-    upcoming = [
-        {
-            "session": gs,
-            "when": describe_session(gs, campaign.timezone, viewer_tz),
-            "slot": slot_by_id[gs.slot_id].label,
-            "blocked": avail.is_blocked(gs.day, gs.slot_id),
-        }
-        for gs in upcoming_sessions(session, campaign, today, limit=4)
-    ]
+    upcoming = _upcoming(session, campaign, today, avail, slots, viewer_tz)
     return {
         "campaign": campaign,
         "player": player,
@@ -94,7 +99,9 @@ def _after_change(
     commit_with_retry(session, mutate)
     session.refresh(player)
     if request.headers.get("HX-Request"):
-        return _render_planner(request, _planner_context(request, session, campaign, player, start_raw))
+        ctx = _planner_context(request, session, campaign, player, start_raw)
+        ctx["refresh_upcoming"] = True  # the "On the calendar" warnings may have changed too
+        return _render_planner(request, ctx)
     suffix = f"?start={start_raw}" if start_raw else ""
     return RedirectResponse(_base(campaign.public_id, player.token) + suffix, status_code=303)
 
@@ -150,7 +157,10 @@ def toggle_cell_route(
     avail = load_availability(session, [player.id])[player.id]  # type: ignore[index]
     gs = sessions_in_range(session, campaign, the_day, the_day).get((the_day, slot_id))
     cell_vm = player_cell(the_day, slot, avail, gs)
-    cell_vm.span = span_text(slot, the_day, campaign.timezone, viewer_timezone(request))
+    viewer_tz = viewer_timezone(request)
+    cell_vm.span = span_text(slot, the_day, campaign.timezone, viewer_tz)
+    today = today_in(campaign.timezone)
+    upcoming = _upcoming(session, campaign, today, avail, campaign_slots(session, campaign), viewer_tz)
     return templates.TemplateResponse(
         request,
         "fragments/player_cell.html",
@@ -158,6 +168,7 @@ def toggle_cell_route(
             "cell": cell_vm,
             "base": _base(campaign.public_id, player.token),
             "first_response": first_response,
+            "upcoming": upcoming,
         },
     )
 
@@ -185,6 +196,11 @@ def add_rule_route(
         spec = RuleSpec.from_values(weekdays, weeks, slots, campaign_slot_ids)
         if len(spec.slots) == len(campaign_slot_ids):
             spec = RuleSpec(weekdays=spec.weekdays, weeks=spec.weeks)
+            if spec.is_empty:
+                raise HTTPException(
+                    status_code=400,
+                    detail="That would block every time on every day. Add days or weeks to narrow it down.",
+                )
     if spec.is_empty:
         raise HTTPException(status_code=400, detail="Pick at least one day, week, or time of day")
     return _after_change(request, session, campaign, player, start, lambda: add_rule(session, player, spec))

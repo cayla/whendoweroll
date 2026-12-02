@@ -10,6 +10,15 @@ from app.services.timeutil import format_clock, parse_hhmm
 
 MIN_HOURS = 0.5
 MAX_HOURS = 16.0
+MAX_DAYS_AHEAD = 730  # sessions can be scheduled up to ~two years out
+
+
+def check_session_day(day: date, today: date) -> None:
+    """Raise ``ValueError`` unless ``day`` is today through ``MAX_DAYS_AHEAD`` days out."""
+    if day < today:
+        raise ValueError("That day has already passed")
+    if day > today + timedelta(days=MAX_DAYS_AHEAD):
+        raise ValueError("Sessions can be scheduled up to two years ahead")
 
 
 def suggested_start(session: Session, campaign: Campaign, slot: DaySlot) -> str:

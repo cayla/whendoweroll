@@ -95,12 +95,38 @@ def update_slot(session: Session, campaign: Campaign, slot: DaySlot, label: str,
     session.add(slot)
 
 
-def remove_slot(session: Session, campaign: Campaign, slot: DaySlot, today: date) -> None:
-    """Delete a slot and everything that points at it.
+def _closest_slot(slots: list[DaySlot], hhmm: str) -> DaySlot:
+    """The slot whose span holds ``hhmm``, else the one whose start or end is nearest (around the clock)."""
+    t = _minutes(hhmm)
+    for sl in slots:
+        start, end = _minutes(sl.start_local), _minutes(sl.end_local)
+        inside = start <= t < end if start < end else (t >= start or t < end)
+        if inside:
+            return sl
 
-    Refused for the last remaining slot, or while an upcoming session sits in it.
+    def gap(a: int, b: int) -> int:
+        d = abs(a - b)
+        return min(d, 24 * 60 - d)
+
+    def distance(sl: DaySlot) -> int:
+        return min(gap(_minutes(sl.start_local), t), gap(_minutes(sl.end_local), t))
+
+    return min(slots, key=distance)
+
+
+def remove_slot(session: Session, campaign: Campaign, slot: DaySlot, today: date) -> None:
+    """Delete a slot and clean up everything that points at it.
+
+    - Refused for the last remaining slot, or while an upcoming session sits in it.
+    - Past sessions move to the remaining slot that fits their start time, so the
+      calendar feed's history survives.
+    - One-off blocks for the slot are deleted.
+    - Rules drop the slot. A rule that named only this slot is deleted rather than
+      left with no times of day (which would mean *all* of them), and a rule that
+      would end up identical to another of that player's rules is deleted too.
     """
-    if len(campaign_slots(session, campaign)) <= 1:
+    remaining = [sl for sl in campaign_slots(session, campaign) if sl.id != slot.id]
+    if not remaining:
         raise SlotError("A campaign needs at least one time of day")
     upcoming = session.exec(
         select(GameSession)
@@ -112,20 +138,39 @@ def remove_slot(session: Session, campaign: Campaign, slot: DaySlot, today: date
             f"{slot.label} has a session on {upcoming.day.strftime('%a %b')} {upcoming.day.day}. "
             "Remove that session first."
         )
+
+    taken = {
+        (gs.day, gs.slot_id) for gs in session.exec(select(GameSession).where(GameSession.campaign_id == campaign.id))
+    }
     for gs in session.exec(select(GameSession).where(GameSession.slot_id == slot.id)):
-        session.delete(gs)
+        target = _closest_slot(remaining, gs.start_local)
+        if (gs.day, target.id) in taken:
+            session.delete(gs)  # that day + slot already has a session; keep the one already there
+            continue
+        taken.add((gs.day, target.id))
+        gs.slot_id = target.id  # type: ignore[assignment]
+        session.add(gs)
+
     for ov in session.exec(select(CellOverride).where(CellOverride.slot_id == slot.id)):
         session.delete(ov)
+
     player_ids = select(Player.id).where(Player.campaign_id == campaign.id)
-    for rule in session.exec(select(BlockRule).where(col(BlockRule.player_id).in_(player_ids))):
-        ids = [p for p in rule.slots.split(",") if p and p != str(slot.id)]
-        if ",".join(ids) == rule.slots:
+    rules = list(session.exec(select(BlockRule).where(col(BlockRule.player_id).in_(player_ids))))
+    dims = {r.id: (r.player_id, r.weekdays, r.weeks, r.slots) for r in rules}
+    for rule in rules:
+        ids = [p for p in rule.slots.split(",") if p]
+        if str(slot.id) not in ids:
             continue
-        if not (ids or rule.weekdays or rule.weeks):
-            session.delete(rule)  # the rule only ever covered this slot
+        ids.remove(str(slot.id))
+        new_dims = (rule.player_id, rule.weekdays, rule.weeks, ",".join(ids))
+        if not ids or new_dims in {d for rid, d in dims.items() if rid != rule.id}:
+            session.delete(rule)
+            dims.pop(rule.id)
         else:
-            rule.slots = ",".join(ids)
+            rule.slots = new_dims[3]
+            dims[rule.id] = new_dims  # type: ignore[index]
             session.add(rule)
+    session.flush()
     session.delete(slot)
 
 

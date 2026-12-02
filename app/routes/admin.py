@@ -25,6 +25,7 @@ from app.services.grid import GridContext, dm_grid, suggest_patterns
 from app.services.sessions import (
     MAX_HOURS,
     MIN_HOURS,
+    check_session_day,
     describe_session,
     sessions_in_range,
     suggested_start,
@@ -161,7 +162,8 @@ def cell_detail(
     out_players = [p for p in responded if avail[p.id].is_blocked(the_day, the_slot.id)]  # type: ignore[index]
     out = [p.name for p in out_players]
     out_labels = [f"{p.name} (away)" if avail[p.id].is_away(the_day) else p.name for p in out_players]  # type: ignore[index]
-    free = [p.name for p in responded if p.name not in out]
+    out_ids = {p.id for p in out_players}
+    free = [p.name for p in responded if p.id not in out_ids]
     waiting = [p.name for p in players if not p.first_saved_at]
     existing = sessions_in_range(session, campaign, the_day, the_day).get((the_day, the_slot.id))
     return templates.TemplateResponse(
@@ -212,6 +214,7 @@ def save_session(
     campaign = require_admin(session, public_id, key)
     the_day, the_slot = _parse_cell(session, campaign, day, slot)
     try:
+        check_session_day(the_day, today_in(campaign.timezone))
         the_status = SessionStatus(status)
         commit_with_retry(
             session,
