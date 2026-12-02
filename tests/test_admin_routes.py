@@ -30,8 +30,11 @@ def test_guide_is_collapsed_but_available_later(client):
     # Every step links to a section that exists on the page.
     import re
 
-    for anchor in re.findall(r'<li><a href="#(\w+)">', r):
+    anchors = re.findall(r'<li><a href="#(\w+)">', r)
+    for anchor in anchors:
         assert f'id="{anchor}"' in r
+    # ...and each of those sections ends with a way back up.
+    assert r.count('href="#top">Back to top') == len(anchors)
 
 
 def test_create_validation(client):

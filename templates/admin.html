@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "fragments/cal_macros.html" import weekday_header, day_classes, session_classes, session_mark, paging_nav, tz_notice, slot_key, slot_title %}
+{% from "fragments/cal_macros.html" import weekday_header, day_classes, session_classes, session_mark, paging_nav, tz_notice, slot_key, slot_title, back_to_top %}
 {% block title %}DM &middot; {{ campaign.name }}{% endblock %}
 {% block header_center %}{{ campaign.name }} <span class="text-[color:var(--color-header-muted)] font-normal">&middot; DM</span>{% endblock %}
 
@@ -128,6 +128,7 @@
       </ul>
     </div>
     {% endif %}
+    {{ back_to_top() }}
   </section>
 
   <section id="times" aria-labelledby="times-heading">
@@ -177,6 +178,7 @@
     </form>
     {% endif %}
     <p class="mt-2 text-xs text-muted">An end time earlier than the start means it runs past midnight.</p>
+    {{ back_to_top() }}
   </section>
 
   <section id="players" aria-labelledby="players-heading">
@@ -215,6 +217,7 @@
       <input id="new-player-name" name="name" required maxlength="80" placeholder="Add a player" class="form-field !mt-0 flex-1">
       <button type="submit" class="btn px-4">Add</button>
     </form>
+    {{ back_to_top() }}
   </section>
 
   <section id="settings" aria-labelledby="settings-heading">
@@ -236,6 +239,7 @@
       </label>
       <div class="md:col-span-3"><button type="submit" class="btn px-4 py-2">Save settings</button></div>
     </form>
+    {{ back_to_top() }}
   </section>
 
   <section id="sharing" aria-labelledby="sharing-heading">
@@ -256,6 +260,7 @@
         </form>
       </div>
     </div>
+    {{ back_to_top() }}
   </section>
 </div>
 
