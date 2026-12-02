@@ -27,6 +27,17 @@ def test_public_status_states(client):
     assert "After that" in r.text
 
 
+def test_header_picker_auto_vs_manual(client):
+    c = create_campaign_via_form(client)
+    client.cookies.set("whendoweroll_viewer_tz", "Europe/Berlin")
+    page = client.get(f"/c/{c.public_id}").text
+    assert 'value="auto" data-auto-option selected>Auto &middot; Berlin' in page
+    client.cookies.set("whendoweroll_viewer_tz_mode", "manual")
+    page = client.get(f"/c/{c.public_id}").text
+    assert 'value="auto" data-auto-option >Auto</option>' in page
+    assert '<option value="Europe/Berlin" selected>Berlin</option>' in page
+
+
 def test_public_shows_viewer_local_time(client):
     c = create_campaign_via_form(client)
     _add_session(client, c, 3, "locked", start="19:00")
@@ -55,7 +66,12 @@ def test_viewer_timezone_override(client):
     r = client.post("/viewer-timezone", data={"timezone": "Europe/Berlin", "next": "/c/x"}, follow_redirects=False)
     assert r.status_code == 303
     assert r.headers["location"] == "/c/x"
-    assert "whendoweroll_viewer_tz=Europe%2FBerlin;" in r.headers["set-cookie"]
+    cookies = r.headers.get_list("set-cookie")
+    assert any(c.startswith("whendoweroll_viewer_tz=Europe%2FBerlin;") for c in cookies)
+    assert any(c.startswith("whendoweroll_viewer_tz_mode=manual;") for c in cookies)
+    auto = client.post("/viewer-timezone", data={"timezone": "auto", "next": "/c/x"}, follow_redirects=False)
+    assert auto.status_code == 303
+    assert all("Max-Age=0" in c for c in auto.headers.get_list("set-cookie"))
     r = client.post(
         "/viewer-timezone", data={"timezone": "Europe/Berlin", "next": "//evil.example"}, follow_redirects=False
     )

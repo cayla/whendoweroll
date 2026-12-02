@@ -12,6 +12,7 @@ from app.services.availability import SLOT_LABEL, SLOT_SHORT, WEEKDAY_SHORT, ord
 from app.services.sessions import describe_day
 from app.services.timeutil import ensure_utc, format_clock
 from app.static_version import static_asset_version
+from app.viewing import viewer_timezone_is_manual
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 templates.env.globals.update(
@@ -70,6 +71,7 @@ def timezone_groups() -> list[tuple[str, list[tuple[str, str]]]]:
 
 
 templates.env.globals["timezone_groups"] = timezone_groups
+templates.env.globals["viewer_timezone_is_manual"] = viewer_timezone_is_manual
 
 
 def timezone_select_options() -> list[tuple[str, str]]:

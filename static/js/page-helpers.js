@@ -13,9 +13,13 @@
   try {
     browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone || null;
   } catch (e) {}
+  var TZ_MODE_COOKIE = "whendoweroll_viewer_tz_mode";
+  var COOKIE_TAIL = ";path=/;max-age=34560000;SameSite=Lax";
+  var manualTz = readCookie(TZ_MODE_COOKIE) === "manual";
   var viewerTz = readCookie(TZ_COOKIE);
-  if (!viewerTz && browserTz) {
-    document.cookie = TZ_COOKIE + "=" + encodeURIComponent(browserTz) + ";path=/;max-age=34560000;SameSite=Lax";
+  // Auto mode: keep the cookie on the browser's zone (no reload; the server sees it next request).
+  if (!manualTz && browserTz && viewerTz !== browserTz) {
+    document.cookie = TZ_COOKIE + "=" + encodeURIComponent(browserTz) + COOKIE_TAIL;
     viewerTz = browserTz;
   }
 
@@ -27,19 +31,21 @@
     el.classList.remove("hidden");
   });
 
-  // Header timezone picker: show the detected zone before the server knows it; save on change.
+  // Header timezone picker: "Auto" follows the browser; anything else is pinned by the server.
   var viewerSelect = document.querySelector("[data-viewer-tz-select]");
   if (viewerSelect) {
-    if (viewerSelect.getAttribute("data-tz-known") !== "1" && viewerTz) {
-      for (var j = 0; j < viewerSelect.options.length; j++) {
-        if (viewerSelect.options[j].value === viewerTz) {
-          viewerSelect.value = viewerTz;
-          break;
-        }
-      }
+    var autoOption = viewerSelect.querySelector("[data-auto-option]");
+    if (autoOption && browserTz) {
+      autoOption.textContent = "Auto \u00b7 " + browserTz.split("/").pop().replace(/_/g, " ");
     }
     viewerSelect.addEventListener("change", function () {
-      if (viewerSelect.form) viewerSelect.form.requestSubmit();
+      if (viewerSelect.value === "auto" && browserTz) {
+        document.cookie = TZ_MODE_COOKIE + "=;path=/;max-age=0;SameSite=Lax";
+        document.cookie = TZ_COOKIE + "=" + encodeURIComponent(browserTz) + COOKIE_TAIL;
+        location.reload();
+      } else if (viewerSelect.form) {
+        viewerSelect.form.requestSubmit();
+      }
     });
   }
 

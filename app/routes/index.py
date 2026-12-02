@@ -12,7 +12,7 @@ from app.services.campaign_io import CampaignError, create_campaign, import_camp
 from app.services.timeutil import is_valid_timezone
 from app.settings import new_campaigns_disabled
 from app.templates_setup import templates, timezone_select_options
-from app.viewing import safe_next, set_viewer_timezone
+from app.viewing import AUTO, safe_next, set_viewer_timezone, use_browser_timezone
 
 router = APIRouter()
 
@@ -91,8 +91,11 @@ async def import_campaign_route(
 @router.post("/viewer-timezone", response_class=RedirectResponse)
 def set_viewer_timezone_route(timezone: str = Form(...), next: str = Form("/")) -> RedirectResponse:
     tz = timezone.strip()
+    resp = RedirectResponse(safe_next(next), status_code=303)
+    if tz == AUTO:
+        use_browser_timezone(resp)
+        return resp
     if not is_valid_timezone(tz):
         raise HTTPException(status_code=400, detail="Unknown timezone")
-    resp = RedirectResponse(safe_next(next), status_code=303)
     set_viewer_timezone(resp, tz)
     return resp

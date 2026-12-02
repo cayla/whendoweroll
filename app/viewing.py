@@ -10,6 +10,9 @@ from app.services.grid import GRID_WEEKS
 from app.services.timeutil import is_valid_timezone, week_start
 
 VIEWER_TZ_COOKIE = "whendoweroll_viewer_tz"
+# "manual" when the viewer picked a zone by hand; otherwise the browser's zone is kept in sync by page JS.
+VIEWER_TZ_MODE_COOKIE = "whendoweroll_viewer_tz_mode"
+AUTO = "auto"
 _COOKIE_MAX_AGE = 400 * 24 * 3600
 _MAX_PAGES_AHEAD = 18  # ~2 years of 6-week pages
 
@@ -23,11 +26,22 @@ def viewer_timezone(request: Request) -> str | None:
     return tz if is_valid_timezone(tz) else None
 
 
+def viewer_timezone_is_manual(request: Request) -> bool:
+    return request.cookies.get(VIEWER_TZ_MODE_COOKIE) == "manual"
+
+
 def set_viewer_timezone(response: Response, tz: str) -> None:
+    """Pin the viewer's timezone (a manual pick that browser detection won't overwrite)."""
+    opts = {"max_age": _COOKIE_MAX_AGE, "path": "/", "samesite": "lax", "httponly": False}
     # URL-encode so the "/" doesn't make Starlette wrap the value in quotes.
-    response.set_cookie(
-        VIEWER_TZ_COOKIE, quote(tz, safe=""), max_age=_COOKIE_MAX_AGE, path="/", samesite="lax", httponly=False
-    )
+    response.set_cookie(VIEWER_TZ_COOKIE, quote(tz, safe=""), **opts)
+    response.set_cookie(VIEWER_TZ_MODE_COOKIE, "manual", **opts)
+
+
+def use_browser_timezone(response: Response) -> None:
+    """Back to auto: forget the manual pick; page JS re-detects the browser's zone."""
+    response.delete_cookie(VIEWER_TZ_COOKIE, path="/")
+    response.delete_cookie(VIEWER_TZ_MODE_COOKIE, path="/")
 
 
 def safe_next(raw: str | None, fallback: str = "/") -> str:
