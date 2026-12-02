@@ -10,6 +10,8 @@
   </div>
   {% endif %}
 
+  {# Side by side on wide screens so the calendar sits higher; stacked on phones. #}
+  <div class="grid gap-8 lg:grid-cols-2 lg:items-start">
   <section aria-labelledby="rules-heading">
     <h2 id="rules-heading" class="heading text-lg text-ink">Never works for me</h2>
 
@@ -110,6 +112,7 @@
       </form>
     </details>
   </section>
+  </div>
 
   <section aria-labelledby="grid-heading" class="space-y-3">
     <div>
