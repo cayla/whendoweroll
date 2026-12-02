@@ -40,7 +40,7 @@ class Campaign(SQLModel, table=True):
     admin_key: str
     name: str
     timezone: str  # IANA, e.g. "America/New_York"
-    default_session_hours: float = 4.0
+    default_session_hours: float = 3.0
     created_at: datetime = Field(default_factory=utcnow)
     last_used_at: datetime | None = None
 

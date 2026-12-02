@@ -31,10 +31,15 @@ def test_span_text_formats_and_tz():
 
 def test_new_campaign_gets_default_slots(client):
     c = create_campaign_via_form(client)
-    assert list(c.slots) == ["morning", "afternoon", "evening", "late"]
+    assert list(c.slots) == ["morning", "afternoon", "late afternoon", "evening", "late"]
     page = client.get(c.admin).text
     assert 'value="09:00"' in page
     assert 'value="22:00"' in page
+    assert 'value="15:00"' in page
+    assert (
+        'name="default_session_hours" type="number" step="0.5" min="0.5" max="16.0"\n               value="3.0"'
+        in page
+    )
 
 
 def test_hover_titles_include_span_and_tz(client):
@@ -48,19 +53,6 @@ def test_hover_titles_include_span_and_tz(client):
 
 def test_add_edit_and_validate_slots(client):
     c = create_campaign_via_form(client)
-    r = client.post(c.admin + "/slots", data={"label": "Brunch", "start_local": "10:30", "end_local": "13:00"})
-    assert r.status_code == 200  # followed redirect
-    slots = slots_on_page(client.get(c.admin).text)
-    # Sorted by start time, so Brunch lands between Morning and Afternoon.
-    assert list(slots) == ["morning", "brunch", "afternoon", "evening", "late"]
-
-    client.post(
-        c.admin + f"/slots/{slots['late']}", data={"label": "Way late", "start_local": "23:00", "end_local": "02:00"}
-    )
-    page = client.get(c.player(0)).text
-    assert "Way late" in page
-    assert "11 PM–2 AM" in page
-
     bad = [
         {"label": "", "start_local": "10:00", "end_local": "11:00"},
         {"label": "Evening", "start_local": "10:00", "end_local": "11:00"},  # duplicate name
@@ -68,21 +60,26 @@ def test_add_edit_and_validate_slots(client):
         {"label": "Bad", "start_local": "25:00", "end_local": "11:00"},
         {"label": "x" * 21, "start_local": "10:00", "end_local": "11:00"},
     ]
-    for form in bad:
+    for form in bad:  # checked while under the cap, so each fails for its own reason
         assert client.post(c.admin + "/slots", data=form).status_code == 400, form
+
+    r = client.post(c.admin + "/slots", data={"label": "Brunch", "start_local": "10:30", "end_local": "13:00"})
+    assert r.status_code == 200  # followed redirect
+    slots = slots_on_page(client.get(c.admin).text)
+    # Sorted by start time, so Brunch lands between Morning and Afternoon.
+    assert list(slots) == ["morning", "brunch", "afternoon", "late afternoon", "evening", "late"]
+
     # Six is the cap.
-    assert (
-        client.post(
-            c.admin + "/slots", data={"label": "Six", "start_local": "06:00", "end_local": "07:00"}
-        ).status_code
-        == 200
+    r = client.post(c.admin + "/slots", data={"label": "Seven", "start_local": "07:00", "end_local": "08:00"})
+    assert r.status_code == 400
+    assert "At most 6" in r.text
+
+    client.post(
+        c.admin + f"/slots/{slots['late']}", data={"label": "Way late", "start_local": "23:00", "end_local": "02:00"}
     )
-    assert (
-        client.post(
-            c.admin + "/slots", data={"label": "Seven", "start_local": "07:00", "end_local": "08:00"}
-        ).status_code
-        == 400
-    )
+    page = client.get(c.player(0)).text
+    assert "Way late" in page
+    assert "11 PM–2 AM" in page
 
 
 def test_remove_slot_cleans_up_player_data(client, engine):
@@ -123,7 +120,7 @@ def test_remove_slot_refused_with_upcoming_session_or_last_slot(client):
     assert r.status_code == 400
     assert "Remove that session first" in r.text
 
-    for label in ("morning", "afternoon", "late"):
+    for label in ("morning", "afternoon", "late afternoon", "late"):
         assert client.post(c.admin + f"/slots/{c.slot(label)}/delete").status_code == 200
     assert client.get(c.admin).status_code == 200
 
