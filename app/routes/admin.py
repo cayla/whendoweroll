@@ -68,6 +68,18 @@ def _parse_cell(session: Session, campaign: Campaign, day: str, slot: str) -> tu
     return the_day, the_slot
 
 
+def _guide_cookie(campaign: Campaign) -> str:
+    return f"whendoweroll_guide_{campaign.public_id}"
+
+
+def _guide_open(request: Request, campaign: Campaign, *, first_visit: bool) -> bool:
+    """Open on a brand-new or restored campaign; after that, whatever the DM last left it as."""
+    remembered = request.cookies.get(_guide_cookie(campaign))
+    if remembered in ("open", "closed"):
+        return remembered == "open"
+    return first_visit
+
+
 @router.get("", response_class=HTMLResponse)
 def admin_page(
     public_id: str,
@@ -123,6 +135,8 @@ def admin_page(
         "timezone_options": timezone_select_options(),
         "just_created": bool(new),
         "just_restored": bool(restored),
+        "guide_open": _guide_open(request, campaign, first_visit=bool(new or restored)),
+        "guide_cookie": _guide_cookie(campaign),
         "min_hours": MIN_HOURS,
         "max_hours": MAX_HOURS,
     }

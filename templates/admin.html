@@ -15,7 +15,7 @@
     </p>
     {{ tz_notice(campaign) }}
 
-    <details class="dm-guide" id="guide" {% if just_created or just_restored %}open{% endif %}>
+    <details class="dm-guide" id="guide" data-remember-cookie="{{ guide_cookie }}" {% if guide_open %}open{% endif %}>
       <summary class="dm-guide-toggle" aria-label="How this page works" title="How this page works">?</summary>
       <div class="dm-guide-body notice notice-brand mt-4">
         {% if just_created or just_restored %}

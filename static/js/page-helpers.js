@@ -84,6 +84,17 @@
     }
   });
 
+  // DM guide: remember open/closed per campaign. If it arrives open (first visit), it stays
+  // open on later visits until the DM closes it; after that it follows the last toggle.
+  document.querySelectorAll("details[data-remember-cookie]").forEach(function (el) {
+    var name = el.getAttribute("data-remember-cookie");
+    var save = function () {
+      document.cookie = name + "=" + (el.open ? "open" : "closed") + COOKIE_TAIL;
+    };
+    if (el.open && readCookie(name) === null) save();
+    el.addEventListener("toggle", save);
+  });
+
   // DM grid: open the slot dialog once htmx has loaded its body.
   var cellDialog = document.getElementById("cell-dialog");
   if (cellDialog) {

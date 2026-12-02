@@ -18,13 +18,29 @@ def test_create_redirects_to_dm_page_with_short_plain_links(client):
     assert all(len(t) == 8 for t in c.player_tokens)
     r = client.get(c.admin + "?new=1")
     assert "bookmark it" in r.text
-    assert '<details class="dm-guide" id="guide" open>' in r.text
+    assert 'id="guide" data-remember-cookie="whendoweroll_guide_' in r.text
+    assert f'data-remember-cookie="whendoweroll_guide_{c.public_id}" open>' in r.text
+
+
+def test_guide_remembers_last_state(client):
+    c = create_campaign_via_form(client)
+    cookie = f"whendoweroll_guide_{c.public_id}"
+    opened = f'data-remember-cookie="{cookie}" open>'
+    # Closed once: stays closed, even on the ?new=1 link.
+    client.cookies.set(cookie, "closed")
+    assert opened not in client.get(c.admin + "?new=1").text
+    # Reopened: stays open on plain visits.
+    client.cookies.set(cookie, "open")
+    assert opened in client.get(c.admin).text
+    # Junk values fall back to the default (closed on a plain visit).
+    client.cookies.set(cookie, "banana")
+    assert opened not in client.get(c.admin).text
 
 
 def test_guide_is_collapsed_but_available_later(client):
     c = create_campaign_via_form(client)
     r = client.get(c.admin).text
-    assert '<details class="dm-guide" id="guide" >' in r
+    assert f'data-remember-cookie="whendoweroll_guide_{c.public_id}" >' in r
     assert "Getting started" in r
     assert "bookmark it" not in r
     # Every step links to a section that exists on the page.
