@@ -21,7 +21,12 @@ It works the way most groups already organize: everyone says when they
    their DM link.
 2. **Players get plain, short links** listed on the DM page. Each link opens a
    six-week Sun–Sat calendar (page forward as far as you like). Every day is
-   split into four fuzzy times of day: morning, afternoon, evening, late.
+   split into the campaign's times of day — Morning (9 AM–noon), Afternoon
+   (noon–6 PM), Evening (6–10 PM), and Late (10 PM–midnight) by default. The DM
+   can rename them, adjust their rough spans, or add and remove them (one to
+   six). Hovering a slot shows its span with the timezone, e.g.
+   `Tue Dec 8 · Evening · 6–10 PM EST`, plus the viewer's local hours when
+   their zone differs.
 3. **Players block what never works** with plain-language rules ("No
    weekdays", "No Thursdays", "No weekday mornings in the 2nd week of the
    month") and cancel them with one click. Then they tap single slots to
@@ -59,6 +64,10 @@ times of day; an empty set means "any") and one-off **overrides** for a single
 day and slot. An override wins; otherwise the slot is blocked if any rule
 matches. Overrides are only stored when they disagree with the rules, so
 cancelling a rule never leaves stale rows behind.
+
+Removing a time of day deletes players' one-off blocks for it and drops it
+from their rules (a rule that only covered that slot goes away). It's refused
+while an upcoming session sits in that slot.
 
 "Week of the month" is the visual row of a Sun–Sat month calendar: if the
 1st is a Tuesday, the 6th–12th are week 2. Some months have a sixth row.
@@ -105,6 +114,7 @@ Shared component styling and theme tokens live in [`static/css/app.css`](static/
 | [app/services/availability.py](app/services/availability.py) | Rules, overrides, presets, and "is this slot blocked?". |
 | [app/services/grid.py](app/services/grid.py) | Calendar view-models for players and the DM, plus pattern hints. |
 | [app/services/sessions.py](app/services/sessions.py) | Penciled-in and locked sessions. |
+| [app/services/slots.py](app/services/slots.py) | A campaign's times of day: defaults, editing, ordering, span text. |
 | [app/services/campaign_io.py](app/services/campaign_io.py) | Create, export, import, delete. |
 | [app/services/ical.py](app/services/ical.py) | Minimal RFC 5545 calendar builder. |
 | [app/services/spam_campaigns.py](app/services/spam_campaigns.py) | Spam heuristic for the operator page. |

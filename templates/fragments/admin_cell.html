@@ -1,5 +1,8 @@
 <div class="flex items-start justify-between gap-3">
-  <h2 id="cell-dialog-title" class="heading text-lg text-ink m-0">{{ day | day_label }} &middot; {{ SLOT_LABEL[slot] }}</h2>
+  <div>
+    <h2 id="cell-dialog-title" class="heading text-lg text-ink m-0">{{ day | day_label }} &middot; {{ slot.label }}</h2>
+    <p class="text-sm text-muted m-0 mt-0.5">{{ span }}</p>
+  </div>
   <button type="button" class="home-dialog-close" data-dialog-close aria-label="Close">&times;</button>
 </div>
 
@@ -22,7 +25,7 @@
 {% else %}
 <form method="post" action="{{ base }}/sessions" class="mt-5 space-y-4">
   <input type="hidden" name="day" value="{{ day.isoformat() }}">
-  <input type="hidden" name="slot" value="{{ slot.value }}">
+  <input type="hidden" name="slot" value="{{ slot.id }}">
   {% if start %}<input type="hidden" name="start" value="{{ start }}">{% endif %}
   <div class="grid grid-cols-2 gap-3">
     <label class="block text-sm font-medium text-ink">Start ({{ campaign.timezone | pretty_tz }})

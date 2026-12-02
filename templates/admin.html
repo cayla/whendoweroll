@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "fragments/cal_macros.html" import weekday_header, day_classes, session_classes, session_mark, paging_nav, tz_notice %}
+{% from "fragments/cal_macros.html" import weekday_header, day_classes, session_classes, session_mark, paging_nav, tz_notice, slot_key, slot_title %}
 {% block title %}DM &middot; {{ campaign.name }}{% endblock %}
 {% block header_center %}{{ campaign.name }} <span class="text-[color:var(--color-header-muted)] font-normal">&middot; DM</span>{% endblock %}
 
@@ -39,7 +39,7 @@
           {% if u.session.status == 'tentative' %}
           <form method="post" action="{{ base }}/sessions">
             <input type="hidden" name="day" value="{{ u.session.day.isoformat() }}">
-            <input type="hidden" name="slot" value="{{ u.session.slot }}">
+            <input type="hidden" name="slot" value="{{ u.session.slot_id }}">
             <input type="hidden" name="start_local" value="{{ u.session.start_local }}">
             <input type="hidden" name="duration_hours" value="{{ u.session.duration_hours }}">
             <input type="hidden" name="note" value="{{ u.session.note }}">
@@ -66,10 +66,10 @@
     <div>
       <h2 id="grid-heading" class="heading text-xl text-ink">Who's free</h2>
       <p class="text-sm text-muted mt-1">
-        Counts are free / responded. Each day runs morning, afternoon, evening, late, top to bottom.
-        Tap a time to see who's out and pencil it in.
+        Counts are free / responded. Hover for rough hours; tap a time to see who's out and pencil it in.
       </p>
     </div>
+    {{ slot_key(slot_spans) }}
     {{ paging_nav(page, base) }}
     <div class="cal-legend" aria-hidden="true">
       <span><span class="cal-slot h4"></span>Everyone</span>
@@ -89,10 +89,11 @@
           {% for c in d.slots %}
           <button type="button"
                   class="cal-slot {{ 'h-none' if c.level is none else 'h' ~ c.level }}{{ session_classes(c) }}"
-                  hx-get="{{ base }}/cell?day={{ c.day.isoformat() }}&slot={{ c.slot.value }}&start={{ page.start.isoformat() }}"
+                  hx-get="{{ base }}/cell?day={{ c.day.isoformat() }}&slot={{ c.slot.id }}&start={{ page.start.isoformat() }}"
                   hx-target="#cell-dialog-body"
-                  aria-label="{{ c.day | day_label }} {{ SLOT_LABEL[c.slot] }}: {{ c.free_count }} of {{ c.responded }} free{% if c.session %}, {{ c.session.status }} session{% endif %}">
-            <span class="cal-slot-label">{% if c.responded %}{{ c.free_count }}/{{ c.responded }}{% else %}{{ SLOT_SHORT[c.slot] }}{% endif %}</span>{{ session_mark(c) }}
+                  title="{{ slot_title(c, (c.free_count ~ ' of ' ~ c.responded ~ ' free') if c.responded else 'no responses yet') }}"
+                  aria-label="{{ c.day | day_label }} {{ c.slot.label }}, {{ c.span }}: {{ c.free_count }} of {{ c.responded }} free{% if c.session %}, {{ c.session.status }} session{% endif %}">
+            <span class="cal-slot-label">{% if c.responded %}{{ c.free_count }}/{{ c.responded }}{% else %}{{ c.slot.label }}{% endif %}</span>{{ session_mark(c) }}
           </button>
           {% endfor %}
         </div>
@@ -113,6 +114,55 @@
       </ul>
     </div>
     {% endif %}
+  </section>
+
+  <section id="times" aria-labelledby="times-heading">
+    <h2 id="times-heading" class="heading text-xl text-ink">Times of day</h2>
+    <p class="text-sm text-muted mt-1">
+      How each day is split up, in {{ campaign.timezone | pretty_tz }} time. Spans are a rough guide players see on hover.
+      Removing one deletes players' blocks for it.
+    </p>
+    <ul class="mt-4 space-y-2">
+      {% for sl in slots %}
+      <li class="flex flex-wrap items-end gap-2" data-slot-id="{{ sl.id }}" data-slot-label="{{ sl.label }}">
+        <form method="post" action="{{ base }}/slots/{{ sl.id }}" class="flex flex-wrap items-end gap-2">
+          <label class="text-xs text-muted">Name
+            <input name="label" required maxlength="20" value="{{ sl.label }}" class="form-field !mt-0.5 w-32 text-sm">
+          </label>
+          <label class="text-xs text-muted">From
+            <input type="time" name="start_local" required value="{{ sl.start_local }}" class="form-field !mt-0.5 w-32 text-sm">
+          </label>
+          <label class="text-xs text-muted">To
+            <input type="time" name="end_local" required value="{{ sl.end_local }}" class="form-field !mt-0.5 w-32 text-sm">
+          </label>
+          <button type="submit" class="btn-secondary text-xs mb-1.5">Save</button>
+        </form>
+        {% if slots | length > 1 %}
+        <form method="post" action="{{ base }}/slots/{{ sl.id }}/delete">
+          <button type="button" class="text-xs text-muted underline hover:text-ink mb-3" data-admin-confirm
+                  data-confirm-title="Remove {{ sl.label }}?"
+                  data-confirm-body="Every player's blocks for {{ sl.label }} are deleted, and it's dropped from their rules."
+                  data-confirm-ok="Remove">Remove</button>
+        </form>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% if slots | length < max_slots %}
+    <form method="post" action="{{ base }}/slots" class="mt-4 flex flex-wrap items-end gap-2">
+      <label class="text-xs text-muted">Name
+        <input name="label" required maxlength="20" placeholder="Brunch" class="form-field !mt-0.5 w-32 text-sm">
+      </label>
+      <label class="text-xs text-muted">From
+        <input type="time" name="start_local" required class="form-field !mt-0.5 w-32 text-sm">
+      </label>
+      <label class="text-xs text-muted">To
+        <input type="time" name="end_local" required class="form-field !mt-0.5 w-32 text-sm">
+      </label>
+      <button type="submit" class="btn text-xs mb-1.5">Add time of day</button>
+    </form>
+    {% endif %}
+    <p class="mt-2 text-xs text-muted">An end time earlier than the start means it runs past midnight.</p>
   </section>
 
   <section id="players" aria-labelledby="players-heading">

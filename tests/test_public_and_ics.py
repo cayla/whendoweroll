@@ -11,7 +11,7 @@ def _add_session(client, c, days, status, start="19:00"):
     day = (today_in("America/New_York") + timedelta(days=days)).isoformat()
     client.post(
         c.admin + "/sessions",
-        data={"day": day, "slot": "evening", "start_local": start, "duration_hours": "3", "status": status},
+        data={"day": day, "slot": c.slot("evening"), "start_local": start, "duration_hours": "3", "status": status},
     )
     return day
 

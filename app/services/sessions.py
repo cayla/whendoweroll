@@ -5,33 +5,26 @@ from zoneinfo import ZoneInfo
 
 from sqlmodel import Session, col, select
 
-from app.models import Campaign, GameSession, SessionStatus, TimeSlot
-from app.services.availability import SLOT_LABEL
+from app.models import Campaign, DaySlot, GameSession, SessionStatus
 from app.services.timeutil import format_clock, parse_hhmm
 
-DEFAULT_START = {
-    TimeSlot.morning: "10:00",
-    TimeSlot.afternoon: "13:00",
-    TimeSlot.evening: "18:00",
-    TimeSlot.late: "21:00",
-}
 MIN_HOURS = 0.5
 MAX_HOURS = 16.0
 
 
-def suggested_start(session: Session, campaign: Campaign, slot: TimeSlot) -> str:
-    """Prefill: the start time of the DM's most recent session in this slot."""
+def suggested_start(session: Session, campaign: Campaign, slot: DaySlot) -> str:
+    """Prefill: the DM's most recent start time in this slot, else the slot's own start."""
     last = session.exec(
         select(GameSession)
-        .where(GameSession.campaign_id == campaign.id, GameSession.slot == slot)
+        .where(GameSession.campaign_id == campaign.id, GameSession.slot_id == slot.id)
         .order_by(col(GameSession.created_at).desc())
     ).first()
-    return last.start_local if last else DEFAULT_START[slot]
+    return last.start_local if last else slot.start_local
 
 
 def sessions_in_range(
     session: Session, campaign: Campaign, start: date, end: date
-) -> dict[tuple[date, TimeSlot], GameSession]:
+) -> dict[tuple[date, int], GameSession]:
     rows = session.exec(
         select(GameSession).where(
             GameSession.campaign_id == campaign.id,
@@ -39,7 +32,7 @@ def sessions_in_range(
             GameSession.day <= end,
         )
     ).all()
-    return {(r.day, TimeSlot(r.slot)): r for r in rows}
+    return {(r.day, r.slot_id): r for r in rows}
 
 
 def upcoming_sessions(
@@ -60,7 +53,7 @@ def upsert_session(
     campaign: Campaign,
     *,
     day: date,
-    slot: TimeSlot,
+    slot: DaySlot,
     start_local: str,
     duration_hours: float,
     status: SessionStatus,
@@ -75,10 +68,10 @@ def upsert_session(
         select(GameSession).where(
             GameSession.campaign_id == campaign.id,
             GameSession.day == day,
-            GameSession.slot == slot,
+            GameSession.slot_id == slot.id,
         )
     ).first()
-    gs = existing or GameSession(campaign_id=campaign.id, day=day, slot=slot, start_local="", duration_hours=0)  # type: ignore[arg-type]
+    gs = existing or GameSession(campaign_id=campaign.id, day=day, slot_id=slot.id, start_local="", duration_hours=0)  # type: ignore[arg-type]
     gs.start_local = f"{hm[0]:02d}:{hm[1]:02d}"
     gs.duration_hours = duration_hours
     gs.status = status
@@ -112,7 +105,3 @@ def describe_session(gs: GameSession, campaign_tz: str, viewer_tz: str | None = 
                 when = f"{describe_day(local.date())}, {when}"
             text += f" ({when} your time)"
     return text
-
-
-def slot_label(slot: TimeSlot | str) -> str:
-    return SLOT_LABEL[TimeSlot(slot)]

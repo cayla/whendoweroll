@@ -59,8 +59,8 @@ def test_settings(client):
 def test_cell_dialog_lists_who_is_out(client):
     c = create_campaign_via_form(client)
     day = _future()
-    client.post(c.player(0) + "/cell", data={"cell": f"{day}|evening"})
-    r = client.get(c.admin + f"/cell?day={day}&slot=evening")
+    client.post(c.player(0) + "/cell", data={"cell": f"{day}|{c.slot('evening')}"})
+    r = client.get(c.admin + f"/cell?day={day}&slot={c.slot('evening')}")
     assert r.status_code == 200
     assert "Out:</dt> <dd class=\"inline text-muted\">Alice" in r.text
     assert "Not responded:</dt> <dd class=\"inline text-muted\">Bob" in r.text
@@ -71,7 +71,13 @@ def test_cell_dialog_lists_who_is_out(client):
 def test_pencil_lock_and_remove_session(client):
     c = create_campaign_via_form(client)
     day = _future()
-    form = {"day": day, "slot": "evening", "start_local": "19:30", "duration_hours": "3", "status": "tentative"}
+    form = {
+        "day": day,
+        "slot": c.slot("evening"),
+        "start_local": "19:30",
+        "duration_hours": "3",
+        "status": "tentative",
+    }
     assert client.post(c.admin + "/sessions", data=form, follow_redirects=False).status_code == 303
     page = client.get(c.admin).text
     assert "Tentative" in page
@@ -85,7 +91,7 @@ def test_pencil_lock_and_remove_session(client):
 
     # Prefill remembers the last start time for that slot.
     other = _future(9)
-    assert 'value="19:30"' in client.get(c.admin + f"/cell?day={other}&slot=evening").text
+    assert 'value="19:30"' in client.get(c.admin + f"/cell?day={other}&slot={c.slot('evening')}").text
 
     import re
 
@@ -96,7 +102,7 @@ def test_pencil_lock_and_remove_session(client):
 
 def test_session_validation(client):
     c = create_campaign_via_form(client)
-    base = {"day": _future(), "slot": "evening", "duration_hours": "3", "status": "locked"}
+    base = {"day": _future(), "slot": c.slot("evening"), "duration_hours": "3", "status": "locked"}
     assert client.post(c.admin + "/sessions", data={**base, "start_local": "25:00"}).status_code == 400
     assert (
         client.post(c.admin + "/sessions", data={**base, "start_local": "19:00", "duration_hours": "40"}).status_code
@@ -112,9 +118,15 @@ def test_blocked_session_is_flagged_for_dm_and_player(client):
     day = _future()
     client.post(
         c.admin + "/sessions",
-        data={"day": day, "slot": "evening", "start_local": "19:00", "duration_hours": "3", "status": "locked"},
+        data={
+            "day": day,
+            "slot": c.slot("evening"),
+            "start_local": "19:00",
+            "duration_hours": "3",
+            "status": "locked",
+        },
     )
-    client.post(c.player(0) + "/cell", data={"cell": f"{day}|evening"})
+    client.post(c.player(0) + "/cell", data={"cell": f"{day}|{c.slot('evening')}"})
     assert "Out: Alice" in client.get(c.admin).text
     assert "You've blocked this" in client.get(c.player(0)).text
     assert "You've blocked this" not in client.get(c.player(1)).text

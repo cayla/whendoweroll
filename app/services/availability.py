@@ -5,7 +5,7 @@ from datetime import date
 
 from sqlmodel import Session, col, select
 
-from app.models import TIME_SLOTS, BlockRule, CellOverride, Player, TimeSlot, utcnow
+from app.models import BlockRule, CellOverride, DaySlot, Player, utcnow
 from app.services.timeutil import sunday_index, week_of_month
 
 WEEKDAY_NAMES = ("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
@@ -13,26 +13,6 @@ WEEKDAY_SHORT = ("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
 WEEKDAYS_MON_FRI = frozenset({1, 2, 3, 4, 5})
 WEEKEND = frozenset({0, 6})
 MAX_WEEK_OF_MONTH = 6
-
-SLOT_LABEL = {
-    TimeSlot.morning: "Morning",
-    TimeSlot.afternoon: "Afternoon",
-    TimeSlot.evening: "Evening",
-    TimeSlot.late: "Late",
-}
-SLOT_SHORT = {TimeSlot.morning: "AM", TimeSlot.afternoon: "Aft", TimeSlot.evening: "Eve", TimeSlot.late: "Late"}
-_SLOT_ADJ = {
-    TimeSlot.morning: "morning",
-    TimeSlot.afternoon: "afternoon",
-    TimeSlot.evening: "evening",
-    TimeSlot.late: "late-night",
-}
-SLOT_PLURAL = {
-    TimeSlot.morning: "mornings",
-    TimeSlot.afternoon: "afternoons",
-    TimeSlot.evening: "evenings",
-    TimeSlot.late: "late nights",
-}
 
 
 def ordinal(n: int) -> str:
@@ -55,26 +35,22 @@ def _csv_ints(raw: str, lo: int, hi: int) -> frozenset[int]:
     return frozenset(out)
 
 
-def _csv_slots(raw: str) -> frozenset[TimeSlot]:
-    valid = {s.value for s in TimeSlot}
-    return frozenset(TimeSlot(p.strip()) for p in (raw or "").split(",") if p.strip() in valid)
-
-
 @dataclass(frozen=True)
 class RuleSpec:
     """One rule's three dimensions; an empty set means "any"."""
 
     weekdays: frozenset[int] = frozenset()
     weeks: frozenset[int] = frozenset()
-    slots: frozenset[TimeSlot] = frozenset()
+    slots: frozenset[int] = frozenset()  # DaySlot ids
 
     @classmethod
-    def from_values(cls, weekdays, weeks, slots) -> RuleSpec:
+    def from_values(cls, weekdays, weeks, slots, valid_slot_ids) -> RuleSpec:
         """Build from loose form values (iterables of str/int), dropping invalid entries."""
+        slot_ids = _csv_ints(",".join(str(v) for v in slots), 0, 2**31)
         return cls(
             weekdays=_csv_ints(",".join(str(v) for v in weekdays), 0, 6),
             weeks=_csv_ints(",".join(str(v) for v in weeks), 1, MAX_WEEK_OF_MONTH),
-            slots=_csv_slots(",".join(str(v) for v in slots)),
+            slots=frozenset(slot_ids & set(valid_slot_ids)),
         )
 
     @classmethod
@@ -82,21 +58,21 @@ class RuleSpec:
         return cls(
             weekdays=_csv_ints(rule.weekdays, 0, 6),
             weeks=_csv_ints(rule.weeks, 1, MAX_WEEK_OF_MONTH),
-            slots=_csv_slots(rule.slots),
+            slots=_csv_ints(rule.slots, 0, 2**31),
         )
 
     def to_columns(self) -> dict[str, str]:
         return {
             "weekdays": ",".join(str(d) for d in sorted(self.weekdays)),
             "weeks": ",".join(str(w) for w in sorted(self.weeks)),
-            "slots": ",".join(s.value for s in TIME_SLOTS if s in self.slots),
+            "slots": ",".join(str(s) for s in sorted(self.slots)),
         }
 
     @property
     def is_empty(self) -> bool:
         return not (self.weekdays or self.weeks or self.slots)
 
-    def matches(self, day: date, slot: TimeSlot) -> bool:
+    def matches(self, day: date, slot: int) -> bool:
         if self.is_empty:
             return False
         if self.weekdays and sunday_index(day) not in self.weekdays:
@@ -105,8 +81,11 @@ class RuleSpec:
             return False
         return not (self.slots and slot not in self.slots)
 
-    def describe(self) -> str:
-        """Plain-language label, e.g. "No weekday mornings in the 2nd week of the month"."""
+    def describe(self, slots: list[DaySlot]) -> str:
+        """Plain-language label, e.g. "No weekday Morning in the 2nd week of the month".
+
+        ``slots`` is the campaign's slots in display order (for names and ordering).
+        """
         day_adj = day_plural = ""
         if self.weekdays == WEEKDAYS_MON_FRI:
             day_adj, day_plural = "weekday", "weekdays"
@@ -120,15 +99,14 @@ class RuleSpec:
             day_adj = "/".join(WEEKDAY_SHORT[d] for d in ordered)
             day_plural = _join([WEEKDAY_NAMES[d] + "s" for d in ordered])
 
-        ordered_slots = [s for s in TIME_SLOTS if s in self.slots]
-        slot_plural = _join([SLOT_PLURAL[s] for s in ordered_slots]) if ordered_slots else ""
+        slot_names = _join([s.label for s in slots if s.id in self.slots])
 
-        if day_adj and slot_plural:
-            head = f"No {day_adj} {slot_plural}"
+        if day_adj and slot_names:
+            head = f"No {day_adj} {slot_names}"
         elif day_plural:
             head = f"No {day_plural}"
-        elif slot_plural:
-            head = f"No {slot_plural}"
+        elif slot_names:
+            head = f"No {slot_names}"
         else:
             head = "Nothing"
 
@@ -139,21 +117,15 @@ class RuleSpec:
         return head
 
 
-# Plain-language presets on the player page. Keys are posted as ``preset``.
-PRESETS: dict[str, tuple[str, RuleSpec]] = {
-    "no-weekdays": ("No weekdays", RuleSpec(weekdays=WEEKDAYS_MON_FRI)),
-    "no-weekends": ("No weekends", RuleSpec(weekdays=WEEKEND)),
-    "no-weekday-daytime": (
-        "No weekday daytime",
-        RuleSpec(weekdays=WEEKDAYS_MON_FRI, slots=frozenset({TimeSlot.morning, TimeSlot.afternoon})),
-    ),
-    "no-mornings": ("No mornings", RuleSpec(slots=frozenset({TimeSlot.morning}))),
-    "no-late": ("No late nights", RuleSpec(slots=frozenset({TimeSlot.late}))),
-    "no-school-nights-late": (
-        "No late school nights",
-        RuleSpec(weekdays=frozenset({0, 1, 2, 3, 4}), slots=frozenset({TimeSlot.late})),
-    ),
-}
+def presets(slots: list[DaySlot]) -> dict[str, tuple[str, RuleSpec]]:
+    """Plain-language quick picks on the player page, keyed by the posted ``preset`` value."""
+    out: dict[str, tuple[str, RuleSpec]] = {
+        "no-weekdays": ("No weekdays", RuleSpec(weekdays=WEEKDAYS_MON_FRI)),
+        "no-weekends": ("No weekends", RuleSpec(weekdays=WEEKEND)),
+    }
+    for slot in slots:
+        out[f"no-slot-{slot.id}"] = (f"No {slot.label}", RuleSpec(slots=frozenset({slot.id})))  # type: ignore[arg-type]
+    return out
 
 
 # Cell states, from one player's point of view.
@@ -166,18 +138,18 @@ EXCEPTION = "exception"  # a rule would block it, but the player opened it up
 @dataclass
 class PlayerAvailability:
     rules: list[RuleSpec] = field(default_factory=list)
-    overrides: dict[tuple[date, TimeSlot], bool] = field(default_factory=dict)
+    overrides: dict[tuple[date, int], bool] = field(default_factory=dict)
 
-    def rule_blocked(self, day: date, slot: TimeSlot) -> bool:
+    def rule_blocked(self, day: date, slot: int) -> bool:
         return any(r.matches(day, slot) for r in self.rules)
 
-    def is_blocked(self, day: date, slot: TimeSlot) -> bool:
+    def is_blocked(self, day: date, slot: int) -> bool:
         override = self.overrides.get((day, slot))
         if override is not None:
             return override
         return self.rule_blocked(day, slot)
 
-    def state(self, day: date, slot: TimeSlot) -> str:
+    def state(self, day: date, slot: int) -> str:
         override = self.overrides.get((day, slot))
         ruled = self.rule_blocked(day, slot)
         if override is True:
@@ -194,7 +166,7 @@ def load_availability(session: Session, player_ids: list[int]) -> dict[int, Play
     for rule in session.exec(select(BlockRule).where(col(BlockRule.player_id).in_(player_ids))):
         out[rule.player_id].rules.append(RuleSpec.from_row(rule))
     for ov in session.exec(select(CellOverride).where(col(CellOverride.player_id).in_(player_ids))):
-        out[ov.player_id].overrides[(ov.day, TimeSlot(ov.slot))] = ov.blocked
+        out[ov.player_id].overrides[(ov.day, ov.slot_id)] = ov.blocked
     return out
 
 
@@ -225,7 +197,7 @@ def add_rule(session: Session, player: Player, spec: RuleSpec) -> BlockRule | No
     return rule
 
 
-def toggle_cell(session: Session, player: Player, day: date, slot: TimeSlot) -> bool:
+def toggle_cell(session: Session, player: Player, day: date, slot: int) -> bool:
     """Flip one slot for ``player``; returns the new blocked state.
 
     An override is only stored when it disagrees with the player's rules, so
@@ -237,7 +209,7 @@ def toggle_cell(session: Session, player: Player, day: date, slot: TimeSlot) -> 
         select(CellOverride).where(
             CellOverride.player_id == player.id,
             CellOverride.day == day,
-            CellOverride.slot == slot,
+            CellOverride.slot_id == slot,
         )
     ).first()
     if want_blocked == avail.rule_blocked(day, slot):
@@ -247,7 +219,7 @@ def toggle_cell(session: Session, player: Player, day: date, slot: TimeSlot) -> 
         existing.blocked = want_blocked
         session.add(existing)
     else:
-        session.add(CellOverride(player_id=player.id, day=day, slot=slot, blocked=want_blocked))  # type: ignore[arg-type]
+        session.add(CellOverride(player_id=player.id, day=day, slot_id=slot, blocked=want_blocked))  # type: ignore[arg-type]
     mark_responded(player)
     session.add(player)
     return want_blocked

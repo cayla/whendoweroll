@@ -1,4 +1,4 @@
-{% from "fragments/cal_macros.html" import weekday_header, day_classes, session_classes, session_mark, paging_nav %}
+{% from "fragments/cal_macros.html" import weekday_header, day_classes, session_classes, session_mark, paging_nav, slot_key, slot_title %}
 <div id="planner" class="space-y-8">
   {% if not player.first_saved_at %}
   <div class="notice notice-brand flex flex-wrap items-center justify-between gap-3">
@@ -64,8 +64,8 @@
         <fieldset>
           <legend class="text-xs font-medium text-muted">Time of day <span class="font-normal">(none = all day)</span></legend>
           <div class="mt-1.5 flex flex-wrap gap-1.5">
-            {% for s in TIME_SLOTS %}
-            <label class="choice-chip"><input type="checkbox" name="slots" value="{{ s.value }}"><span>{{ SLOT_LABEL[s] }}</span></label>
+            {% for s in slots %}
+            <label class="choice-chip"><input type="checkbox" name="slots" value="{{ s.id }}"><span>{{ s.label }}</span></label>
             {% endfor %}
           </div>
         </fieldset>
@@ -78,9 +78,10 @@
     <div>
       <h2 id="grid-heading" class="heading text-lg text-ink">Fine-tune</h2>
       <p class="text-sm text-muted mt-1">
-        Tap a time to flip it. Each day runs morning, afternoon, evening, late, top to bottom.
+        Tap a time to flip it. Hover for its rough hours.
       </p>
     </div>
+    {{ slot_key(slot_spans) }}
     {{ paging_nav(page, base) }}
     <div class="cal-legend" aria-hidden="true">
       <span><span class="cal-slot s-free"></span>Free</span>
@@ -100,11 +101,12 @@
             <span class="cal-date">{{ d.label }}</span>
             {% for c in d.slots %}
             {% set blocked = c.state in ('rule', 'blocked') %}
-            <button type="submit" name="cell" value="{{ c.day.isoformat() }}|{{ c.slot.value }}"
+            <button type="submit" name="cell" value="{{ c.day.isoformat() }}|{{ c.slot.id }}"
                     class="cal-slot s-{{ c.state }}{{ session_classes(c) }}"
-                    aria-label="{{ c.day | day_label }} {{ SLOT_LABEL[c.slot] }}: {{ 'blocked' if blocked else 'free' }}{% if c.session %}, {{ c.session.status }} session{% endif %}{% if c.conflict %} you have blocked{% endif %}"
+                    title="{{ slot_title(c, 'blocked' if blocked else 'free') }}"
+                    aria-label="{{ c.day | day_label }} {{ c.slot.label }}, {{ c.span }}: {{ 'blocked' if blocked else 'free' }}{% if c.session %}, {{ c.session.status }} session{% endif %}{% if c.conflict %} you have blocked{% endif %}"
                     {% if d.is_past %}disabled{% endif %}>
-              <span class="cal-slot-label">{{ SLOT_SHORT[c.slot] }}</span>{{ session_mark(c) }}
+              <span class="cal-slot-label">{{ c.slot.label }}</span>{{ session_mark(c) }}
             </button>
             {% endfor %}
           </div>

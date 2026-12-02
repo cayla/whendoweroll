@@ -11,7 +11,7 @@ from sqlmodel import Session
 
 from app.db import get_session
 from app.deps import ordered_players, require_admin, touch
-from app.models import Campaign, GameSession, SessionStatus, TimeSlot
+from app.models import Campaign, DaySlot, GameSession, SessionStatus
 from app.services.availability import load_availability
 from app.services.campaign_io import (
     CampaignError,
@@ -21,16 +21,25 @@ from app.services.campaign_io import (
     delete_player,
     export_campaign,
 )
-from app.services.grid import dm_grid, suggest_patterns
+from app.services.grid import GridContext, dm_grid, suggest_patterns
 from app.services.sessions import (
     MAX_HOURS,
     MIN_HOURS,
     describe_session,
     sessions_in_range,
-    slot_label,
     suggested_start,
     upcoming_sessions,
     upsert_session,
+)
+from app.services.slots import (
+    MAX_SLOTS,
+    SlotError,
+    add_slot,
+    campaign_slots,
+    get_slot,
+    remove_slot,
+    span_text,
+    update_slot,
 )
 from app.services.timeutil import is_valid_timezone, today_in
 from app.templates_setup import templates, timezone_select_options
@@ -48,11 +57,15 @@ def _back(campaign: Campaign, start: str | None = None, anchor: str = "") -> Red
     return RedirectResponse(_base(campaign) + suffix + anchor, status_code=303)
 
 
-def _parse_cell(day: str, slot: str) -> tuple[date, TimeSlot]:
+def _parse_cell(session: Session, campaign: Campaign, day: str, slot: str) -> tuple[date, DaySlot]:
     try:
-        return date.fromisoformat(day), TimeSlot(slot)
+        the_day, slot_id = date.fromisoformat(day), int(slot)
     except ValueError:
         raise HTTPException(status_code=400, detail="Bad day or time slot") from None
+    the_slot = get_slot(session, campaign, slot_id)
+    if the_slot is None:
+        raise HTTPException(status_code=400, detail="Bad day or time slot")
+    return the_day, the_slot
 
 
 @router.get("", response_class=HTMLResponse)
@@ -77,16 +90,18 @@ def admin_page(
     sessions = sessions_in_range(session, campaign, page["start"], page["end"])
     viewer_tz = viewer_timezone(request)
     base_url = str(request.base_url).rstrip("/")
+    slots = campaign_slots(session, campaign)
+    slot_by_id = {sl.id: sl for sl in slots}
 
     upcoming: list[dict[str, Any]] = []
     responded = [p for p in players if p.first_saved_at]
     for gs in upcoming_sessions(session, campaign, today, limit=6):
-        out = [p.name for p in responded if avail[p.id].is_blocked(gs.day, TimeSlot(gs.slot))]  # type: ignore[index]
+        out = [p.name for p in responded if avail[p.id].is_blocked(gs.day, gs.slot_id)]  # type: ignore[index]
         upcoming.append(
             {
                 "session": gs,
                 "when": describe_session(gs, campaign.timezone, viewer_tz),
-                "slot": slot_label(gs.slot),
+                "slot": slot_by_id[gs.slot_id].label,
                 "out": out,
             }
         )
@@ -96,10 +111,13 @@ def admin_page(
         "base": _base(campaign),
         "base_url": base_url,
         "page": page,
-        "weeks": dm_grid(grid_from, today, players, avail, sessions),
+        "weeks": dm_grid(GridContext(grid_from, today, slots, campaign.timezone, viewer_tz), players, avail, sessions),
+        "slots": slots,
+        "slot_spans": [(sl, span_text(sl, today, campaign.timezone, viewer_tz)) for sl in slots],
+        "max_slots": MAX_SLOTS,
         "players": players,
         "responded_count": len(responded),
-        "patterns": suggest_patterns(players, avail, today),
+        "patterns": suggest_patterns(players, avail, slots, today),
         "upcoming": upcoming,
         "viewer_tz": viewer_tz,
         "timezone_options": timezone_select_options(),
@@ -123,14 +141,14 @@ def cell_detail(
 ) -> HTMLResponse:
     """Dialog body: who's out for one slot, plus pencil-in / lock-in controls."""
     campaign = require_admin(session, public_id, key)
-    the_day, the_slot = _parse_cell(day, slot)
+    the_day, the_slot = _parse_cell(session, campaign, day, slot)
     players = ordered_players(session, campaign)
     avail = load_availability(session, [p.id for p in players])  # type: ignore[misc]
     responded = [p for p in players if p.first_saved_at]
-    out = [p.name for p in responded if avail[p.id].is_blocked(the_day, the_slot)]  # type: ignore[index]
+    out = [p.name for p in responded if avail[p.id].is_blocked(the_day, the_slot.id)]  # type: ignore[index]
     free = [p.name for p in responded if p.name not in out]
     waiting = [p.name for p in players if not p.first_saved_at]
-    existing = sessions_in_range(session, campaign, the_day, the_day).get((the_day, the_slot))
+    existing = sessions_in_range(session, campaign, the_day, the_day).get((the_day, the_slot.id))
     return templates.TemplateResponse(
         request,
         "fragments/admin_cell.html",
@@ -139,6 +157,7 @@ def cell_detail(
             "base": _base(campaign),
             "day": the_day,
             "slot": the_slot,
+            "span": span_text(the_slot, the_day, campaign.timezone, viewer_timezone(request)),
             "start": start,
             "out": out,
             "free": free,
@@ -176,7 +195,7 @@ def save_session(
     session: Session = Depends(get_session),
 ) -> RedirectResponse:
     campaign = require_admin(session, public_id, key)
-    the_day, the_slot = _parse_cell(day, slot)
+    the_day, the_slot = _parse_cell(session, campaign, day, slot)
     try:
         the_status = SessionStatus(status)
         upsert_session(
@@ -210,6 +229,66 @@ def delete_session(
     session.delete(gs)
     session.commit()
     return _back(campaign, start, "#sessions")
+
+
+@router.post("/slots", response_class=RedirectResponse)
+def add_slot_route(
+    public_id: str,
+    key: str,
+    label: str = Form(""),
+    start_local: str = Form(...),
+    end_local: str = Form(...),
+    session: Session = Depends(get_session),
+) -> RedirectResponse:
+    campaign = require_admin(session, public_id, key)
+    try:
+        add_slot(session, campaign, label, start_local, end_local)
+    except SlotError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    session.commit()
+    return _back(campaign, anchor="#times")
+
+
+def _slot_or_404(session: Session, campaign: Campaign, slot_id: int) -> DaySlot:
+    slot = get_slot(session, campaign, slot_id)
+    if slot is None:
+        raise HTTPException(status_code=404, detail="Time of day not found")
+    return slot
+
+
+@router.post("/slots/{slot_id}", response_class=RedirectResponse)
+def update_slot_route(
+    public_id: str,
+    key: str,
+    slot_id: int,
+    label: str = Form(""),
+    start_local: str = Form(...),
+    end_local: str = Form(...),
+    session: Session = Depends(get_session),
+) -> RedirectResponse:
+    campaign = require_admin(session, public_id, key)
+    try:
+        update_slot(session, campaign, _slot_or_404(session, campaign, slot_id), label, start_local, end_local)
+    except SlotError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    session.commit()
+    return _back(campaign, anchor="#times")
+
+
+@router.post("/slots/{slot_id}/delete", response_class=RedirectResponse)
+def remove_slot_route(
+    public_id: str,
+    key: str,
+    slot_id: int,
+    session: Session = Depends(get_session),
+) -> RedirectResponse:
+    campaign = require_admin(session, public_id, key)
+    try:
+        remove_slot(session, campaign, _slot_or_404(session, campaign, slot_id), today_in(campaign.timezone))
+    except SlotError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    session.commit()
+    return _back(campaign, anchor="#times")
 
 
 @router.post("/players", response_class=RedirectResponse)

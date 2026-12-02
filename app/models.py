@@ -4,8 +4,10 @@ v2 is calendar-first: players block the times that don't work for them, and the
 DM reads the overlap.
 
 Conventions:
-  - Every day is split into four **time-of-day slots** (``TimeSlot``). They are
-    labels only — "evening" means whatever the group thinks it means.
+  - Every day is split into the campaign's **time-of-day slots** (``DaySlot``).
+    New campaigns start with Morning / Afternoon / Evening / Late; the DM can
+    rename them, change their rough spans, add, or remove them. Spans are a
+    guide shown on hover, not hard boundaries.
   - Weekdays are **Sunday-first**: 0 = Sunday … 6 = Saturday (the calendar grid
     is Sun–Sat).
   - **Week of month** is the visual row of the Sun–Sat month calendar: if the
@@ -27,16 +29,6 @@ def utcnow() -> datetime:
     return datetime.now(UTC)
 
 
-class TimeSlot(StrEnum):
-    morning = "morning"
-    afternoon = "afternoon"
-    evening = "evening"
-    late = "late"
-
-
-TIME_SLOTS: tuple[TimeSlot, ...] = tuple(TimeSlot)
-
-
 class SessionStatus(StrEnum):
     tentative = "tentative"
     locked = "locked"
@@ -51,6 +43,19 @@ class Campaign(SQLModel, table=True):
     default_session_hours: float = 4.0
     created_at: datetime = Field(default_factory=utcnow)
     last_used_at: datetime | None = None
+
+
+class DaySlot(SQLModel, table=True):
+    """One time-of-day slot in a campaign. ``end_local`` <= ``start_local`` means it runs past midnight."""
+
+    __tablename__ = "day_slot"
+
+    id: int | None = Field(default=None, primary_key=True)
+    campaign_id: int = Field(foreign_key="campaign.id", index=True)
+    label: str
+    start_local: str  # "HH:MM" campaign time
+    end_local: str  # "HH:MM" campaign time
+    created_at: datetime = Field(default_factory=utcnow)
 
 
 class Player(SQLModel, table=True):
@@ -80,7 +85,7 @@ class BlockRule(SQLModel, table=True):
     player_id: int = Field(foreign_key="player.id", index=True)
     weekdays: str = ""  # "0,4" = Sundays and Thursdays
     weeks: str = ""  # "2" = second visual week of the month
-    slots: str = ""  # "morning,late"
+    slots: str = ""  # DaySlot ids, "3,4"
     created_at: datetime = Field(default_factory=utcnow)
 
 
@@ -88,12 +93,12 @@ class CellOverride(SQLModel, table=True):
     """A one-off answer for a single day + slot that beats the player's rules."""
 
     __tablename__ = "cell_override"
-    __table_args__ = (UniqueConstraint("player_id", "day", "slot", name="uq_override_player_day_slot"),)
+    __table_args__ = (UniqueConstraint("player_id", "day", "slot_id", name="uq_override_player_day_slot"),)
 
     id: int | None = Field(default=None, primary_key=True)
     player_id: int = Field(foreign_key="player.id", index=True)
     day: date
-    slot: TimeSlot
+    slot_id: int = Field(foreign_key="day_slot.id", index=True)
     blocked: bool
     created_at: datetime = Field(default_factory=utcnow)
 
@@ -102,12 +107,12 @@ class GameSession(SQLModel, table=True):
     """A session the DM has penciled in or locked."""
 
     __tablename__ = "game_session"
-    __table_args__ = (UniqueConstraint("campaign_id", "day", "slot", name="uq_session_campaign_day_slot"),)
+    __table_args__ = (UniqueConstraint("campaign_id", "day", "slot_id", name="uq_session_campaign_day_slot"),)
 
     id: int | None = Field(default=None, primary_key=True)
     campaign_id: int = Field(foreign_key="campaign.id", index=True)
     day: date
-    slot: TimeSlot
+    slot_id: int = Field(foreign_key="day_slot.id", index=True)
     start_local: str  # "HH:MM" in the campaign timezone
     duration_hours: float
     status: SessionStatus = SessionStatus.tentative

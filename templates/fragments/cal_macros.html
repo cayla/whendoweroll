@@ -38,3 +38,14 @@
   <strong data-tz-viewer></strong>. Days and times of day below are in campaign time.
 </p>
 {%- endmacro %}
+
+{% macro slot_key(slot_spans) -%}
+<p class="text-xs text-muted m-0">
+  Each day lists, top to bottom:
+  {% for sl, span in slot_spans %}<span class="whitespace-nowrap"><strong class="font-medium text-ink">{{ sl.label }}</strong> {{ span }}</span>{% if not loop.last %} &middot; {% endif %}{% endfor %}
+</p>
+{%- endmacro %}
+
+{% macro slot_title(c, extra="") -%}
+{{ c.day | day_label }} · {{ c.slot.label }} · {{ c.span }}{% if extra %} · {{ extra }}{% endif %}
+{%- endmacro %}

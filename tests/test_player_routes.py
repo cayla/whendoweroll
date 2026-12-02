@@ -35,31 +35,35 @@ def test_custom_rule_and_validation(client):
     c = create_campaign_via_form(client)
     r = client.post(
         c.player(0) + "/rules",
-        data={"weekdays": ["4"], "weeks": ["2"], "slots": ["evening"]},
+        data={"weekdays": ["4"], "weeks": ["2"], "slots": [c.slot("evening")]},
         headers=HX,
     )
-    assert "No Thursday evenings in the 2nd week of the month" in r.text
+    assert "No Thursday Evening in the 2nd week of the month" in r.text
     assert client.post(c.player(0) + "/rules", data={}).status_code == 400
     assert client.post(c.player(0) + "/rules", data={"preset": "bogus"}).status_code == 400
     # All four times of day with nothing else would block everything: rejected.
-    r = client.post(c.player(0) + "/rules", data={"slots": ["morning", "afternoon", "evening", "late"]})
+    r = client.post(c.player(0) + "/rules", data={"slots": list(c.slots.values())})
     assert r.status_code == 400
 
 
 def test_cell_toggle_without_htmx_redirects(client):
     c = create_campaign_via_form(client)
     day = today_in("America/New_York") + timedelta(days=3)
-    r = client.post(c.player(0) + "/cell", data={"cell": f"{day.isoformat()}|evening"}, follow_redirects=False)
+    r = client.post(
+        c.player(0) + "/cell", data={"cell": f"{day.isoformat()}|{c.slot('evening')}"}, follow_redirects=False
+    )
     assert r.status_code == 303
     page = client.get(c.player(0))
-    assert re.search(rf'value="{day.isoformat()}\|evening"\s+class="cal-slot s-blocked', page.text)
+    assert re.search(rf'value="{day.isoformat()}\|{c.slot("evening")}"\s+class="cal-slot s-blocked', page.text)
 
 
 def test_cell_rejects_past_and_junk(client):
     c = create_campaign_via_form(client)
     past = today_in("America/New_York") - timedelta(days=1)
-    assert client.post(c.player(0) + "/cell", data={"cell": f"{past.isoformat()}|evening"}).status_code == 400
-    assert client.post(c.player(0) + "/cell", data={"cell": "2030-01-01|brunch"}).status_code == 400
+    assert (
+        client.post(c.player(0) + "/cell", data={"cell": f"{past.isoformat()}|{c.slot('evening')}"}).status_code == 400
+    )
+    assert client.post(c.player(0) + "/cell", data={"cell": "2030-01-01|99999"}).status_code == 400
     assert client.post(c.player(0) + "/cell", data={"cell": "garbage"}).status_code == 400
 
 

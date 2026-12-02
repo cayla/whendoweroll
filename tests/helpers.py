@@ -10,6 +10,10 @@ class CreatedCampaign(NamedTuple):
     public_id: str
     admin_key: str
     player_tokens: list[str]
+    slots: dict[str, int]  # lower-cased label -> DaySlot id
+
+    def slot(self, label: str) -> int:
+        return self.slots[label.lower()]
 
     @property
     def admin(self) -> str:
@@ -45,7 +49,13 @@ def create_campaign_via_form(client, **kwargs) -> CreatedCampaign:
     page = client.get(r.headers["location"])
     assert page.status_code == 200
     tokens = list(dict.fromkeys(re.findall(rf"/c/{public_id}/p/(\w+)", page.text)))
-    return CreatedCampaign(public_id, key, tokens)
+    return CreatedCampaign(public_id, key, tokens, slots_on_page(page.text))
+
+
+def slots_on_page(admin_html: str) -> dict[str, int]:
+    return {
+        label.lower(): int(i) for i, label in re.findall(r'data-slot-id="(\d+)" data-slot-label="([^"]+)"', admin_html)
+    }
 
 
 HX = {"HX-Request": "true"}

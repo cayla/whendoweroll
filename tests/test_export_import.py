@@ -18,13 +18,13 @@ def _restore(client, payload):
 def test_round_trip(client):
     c = create_campaign_via_form(client, name="Gazebo", player_names="Alice\nBob")
     day = (today_in("America/New_York") + timedelta(days=3)).isoformat()
-    client.post(c.player(0) + "/rules", data={"weekdays": ["4"], "weeks": ["2"], "slots": ["evening"]})
-    client.post(c.player(0) + "/cell", data={"cell": f"{day}|morning"})
+    client.post(c.player(0) + "/rules", data={"weekdays": ["4"], "weeks": ["2"], "slots": [c.slot("evening")]})
+    client.post(c.player(0) + "/cell", data={"cell": f"{day}|{c.slot('morning')}"})
     client.post(
         c.admin + "/sessions",
         data={
             "day": day,
-            "slot": "evening",
+            "slot": c.slot("evening"),
             "start_local": "19:00",
             "duration_hours": "3",
             "status": "locked",
@@ -39,8 +39,9 @@ def test_round_trip(client):
     assert c.admin_key not in exported.text
     assert all(t not in exported.text for t in c.player_tokens)
     alice = data["players"][0]
-    assert alice["rules"] == [{"weekdays": [4], "weeks": [2], "slots": ["evening"]}]
-    assert alice["overrides"] == [{"day": day, "slot": "morning", "blocked": True}]
+    assert data["slots"][0] == {"label": "Morning", "start": "09:00", "end": "12:00"}
+    assert alice["rules"] == [{"weekdays": [4], "weeks": [2], "slots": ["Evening"]}]
+    assert alice["overrides"] == [{"day": day, "slot": "Morning", "blocked": True}]
     assert data["players"][1]["responded_at"] is None
 
     r = _restore(client, data)
@@ -49,11 +50,24 @@ def test_round_trip(client):
     new_admin = r.headers["location"].split("?")[0]
     assert new_admin != c.admin
     again = client.get(new_admin + "/export.json").json()
-    for key in ("campaign", "players", "sessions"):
+    for key in ("campaign", "slots", "players", "sessions"):
         assert again[key] == data[key]
 
     # The original campaign is untouched.
     assert client.get(c.admin).status_code == 200
+
+
+def test_restore_rejects_unknown_slot_names(client):
+    payload = {
+        "format": "whendoweroll-campaign",
+        "version": 2,
+        "campaign": {"name": "x", "timezone": "UTC"},
+        "slots": [{"label": "Night", "start": "19:00", "end": "23:00"}],
+        "players": [{"name": "A", "overrides": [{"day": "2030-01-01", "slot": "Morning", "blocked": True}]}],
+    }
+    assert _restore(client, payload).status_code == 400
+    payload["players"][0]["overrides"][0]["slot"] = "night"
+    assert _restore(client, payload).status_code == 303
 
 
 def test_rejects_junk_and_v1(client):

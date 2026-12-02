@@ -6,9 +6,8 @@ from zoneinfo import available_timezones
 
 from fastapi.templating import Jinja2Templates
 
-from app.models import TIME_SLOTS
 from app.paths import TEMPLATES_DIR
-from app.services.availability import SLOT_LABEL, SLOT_SHORT, WEEKDAY_SHORT, ordinal
+from app.services.availability import WEEKDAY_SHORT, ordinal
 from app.services.sessions import describe_day
 from app.services.timeutil import ensure_utc, format_clock
 from app.static_version import static_asset_version
@@ -17,9 +16,6 @@ from app.viewing import viewer_timezone_is_manual
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 templates.env.globals.update(
     static_version=static_asset_version(),
-    TIME_SLOTS=TIME_SLOTS,
-    SLOT_LABEL=SLOT_LABEL,
-    SLOT_SHORT=SLOT_SHORT,
     WEEKDAY_SHORT=WEEKDAY_SHORT,
     ordinal=ordinal,
 )

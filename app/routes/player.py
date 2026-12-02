@@ -9,10 +9,11 @@ from sqlmodel import Session, select
 
 from app.db import get_session
 from app.deps import require_player, touch
-from app.models import TIME_SLOTS, BlockRule, Campaign, Player, TimeSlot
-from app.services.availability import PRESETS, RuleSpec, add_rule, load_availability, mark_responded, toggle_cell
-from app.services.grid import player_grid
-from app.services.sessions import describe_session, sessions_in_range, slot_label, upcoming_sessions
+from app.models import BlockRule, Campaign, Player
+from app.services.availability import RuleSpec, add_rule, load_availability, mark_responded, presets, toggle_cell
+from app.services.grid import GridContext, player_grid
+from app.services.sessions import describe_session, sessions_in_range, upcoming_sessions
+from app.services.slots import campaign_slots, span_text
 from app.services.timeutil import today_in
 from app.templates_setup import templates
 from app.viewing import grid_start, paging, viewer_timezone
@@ -34,12 +35,14 @@ def _planner_context(
     sessions = sessions_in_range(session, campaign, page["start"], page["end"])
     rules = session.exec(select(BlockRule).where(BlockRule.player_id == player.id).order_by(BlockRule.id)).all()
     viewer_tz = viewer_timezone(request)
+    slots = campaign_slots(session, campaign)
+    slot_by_id = {sl.id: sl for sl in slots}
     upcoming = [
         {
             "session": gs,
             "when": describe_session(gs, campaign.timezone, viewer_tz),
-            "slot": slot_label(gs.slot),
-            "blocked": avail.is_blocked(gs.day, TimeSlot(gs.slot)),
+            "slot": slot_by_id[gs.slot_id].label,
+            "blocked": avail.is_blocked(gs.day, gs.slot_id),
         }
         for gs in upcoming_sessions(session, campaign, today, limit=4)
     ]
@@ -48,9 +51,11 @@ def _planner_context(
         "player": player,
         "base": _base(campaign.public_id, player.token),
         "page": page,
-        "weeks": player_grid(start, today, avail, sessions),
-        "rules": [(r.id, RuleSpec.from_row(r).describe()) for r in rules],
-        "presets": [(key, label) for key, (label, _spec) in PRESETS.items()],
+        "weeks": player_grid(GridContext(start, today, slots, campaign.timezone, viewer_tz), avail, sessions),
+        "slots": slots,
+        "slot_spans": [(sl, span_text(sl, today, campaign.timezone, viewer_tz)) for sl in slots],
+        "rules": [(r.id, RuleSpec.from_row(r).describe(slots)) for r in rules],
+        "presets": [(key, label) for key, (label, _spec) in presets(slots).items()],
         "upcoming": upcoming,
         "viewer_tz": viewer_tz,
     }
@@ -98,17 +103,19 @@ def toggle_cell_route(
     start: str | None = Form(None),
     session: Session = Depends(get_session),
 ) -> Response:
-    """Flip one slot. ``cell`` is ``YYYY-MM-DD|slot`` (the clicked grid button's value)."""
+    """Flip one slot. ``cell`` is ``YYYY-MM-DD|<slot id>`` (the clicked grid button's value)."""
     campaign, player = require_player(session, public_id, token)
     day_s, _, slot_s = cell.partition("|")
     try:
         the_day = date.fromisoformat(day_s)
-        the_slot = TimeSlot(slot_s)
+        slot_id = int(slot_s)
     except ValueError:
         raise HTTPException(status_code=400, detail="Bad day or time slot") from None
+    if slot_id not in {sl.id for sl in campaign_slots(session, campaign)}:
+        raise HTTPException(status_code=400, detail="Bad day or time slot")
     if the_day < today_in(campaign.timezone):
         raise HTTPException(status_code=400, detail="That day has already passed")
-    toggle_cell(session, player, the_day, the_slot)
+    toggle_cell(session, player, the_day, slot_id)
     return _after_change(request, session, campaign, player, start)
 
 
@@ -125,13 +132,15 @@ def add_rule_route(
     session: Session = Depends(get_session),
 ) -> Response:
     campaign, player = require_player(session, public_id, token)
+    campaign_slot_ids = [sl.id for sl in campaign_slots(session, campaign)]
     if preset:
-        if preset not in PRESETS:
+        quick = presets(campaign_slots(session, campaign))
+        if preset not in quick:
             raise HTTPException(status_code=400, detail="Unknown preset")
-        spec = PRESETS[preset][1]
+        spec = quick[preset][1]
     else:
-        spec = RuleSpec.from_values(weekdays, weeks, slots)
-        if len(spec.slots) == len(TIME_SLOTS):
+        spec = RuleSpec.from_values(weekdays, weeks, slots, campaign_slot_ids)
+        if len(spec.slots) == len(campaign_slot_ids):
             spec = RuleSpec(weekdays=spec.weekdays, weeks=spec.weeks)
     if spec.is_empty:
         raise HTTPException(status_code=400, detail="Pick at least one day, week, or time of day")
