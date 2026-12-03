@@ -1,17 +1,14 @@
 {% extends "base.html" %}
-{% from "fragments/cal_macros.html" import weekday_header, day_classes, session_classes, session_mark, paging_nav, tz_notice, slot_key, slot_title, back_to_top, skip_grid %}
+{% from "fragments/cal_macros.html" import weekday_header, day_classes, session_classes, session_mark, paging_nav, tz_notice, add_to_calendar, slot_key, slot_title, back_to_top, skip_grid %}
 {% block title %}DM &middot; {{ campaign.name }}{% endblock %}
 {% block header_center %}{{ campaign.name }} <span class="text-[color:var(--color-header-muted)] font-normal">&middot; DM</span>{% endblock %}
 
 {% block content %}
-{% set public_url = base_url ~ "/c/" ~ campaign.public_id %}
 <div class="space-y-12">
   <header class="dm-header">
     <h1 class="heading text-3xl md:text-4xl text-brand-fg pr-12">{{ campaign.name }}</h1>
     <p class="mt-2 text-sm text-muted">
-      {{ campaign.timezone | pretty_tz }} &middot;
-      {{ responded_count }} of {{ players | length }} player{{ '' if players | length == 1 else 's' }} responded &middot;
-      <a class="underline hover:text-ink" href="/c/{{ campaign.public_id }}">Public page</a>
+      {{ responded_count }} of {{ players | length }} player{{ '' if players | length == 1 else 's' }} responded
     </p>
     {{ tz_notice(campaign) }}
 
@@ -31,13 +28,15 @@
           <li><a href="#settings">Check your settings</a> &mdash; usual session length and the campaign's timezone.</li>
           <li><a href="#players">Share links with players</a> &mdash; each player gets their own and blocks out the times that never work.</li>
           <li><a href="#grid">Watch who's free</a> &mdash; the grid fills in as players respond. Tap a time to see who's out, then pencil it in or lock it.</li>
-          <li><a href="#sharing">Share the calendar</a> &mdash; players can subscribe so sessions show up on their own calendars.</li>
+          <li><a href="#add-to-calendar">Share the calendar</a> &mdash; players can subscribe so sessions show up on their own calendars.</li>
         </ol>
         <p class="m-0 text-xs text-muted">Open this again any time with the <strong>?</strong> button.</p>
       </div>
     </details>
   </header>
 
+  {# "Next up" on the left, the calendar feed on the right on wide screens, like the player page. #}
+  <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
   <section id="sessions" aria-labelledby="sessions-heading">
     <h2 id="sessions-heading" class="heading text-xl text-ink">Next up</h2>
     {% if upcoming %}
@@ -75,6 +74,9 @@
     <p class="mt-2 text-muted">Nothing on the calendar yet. Pick a time on the grid below to pencil it in.</p>
     {% endif %}
   </section>
+
+  {{ add_to_calendar(ics_url, extra="Players see this on their own pages too.") }}
+  </div>
 
   <section id="grid" aria-labelledby="grid-heading" class="space-y-3">
     <div>
@@ -247,13 +249,8 @@
   </section>
 
   <section id="sharing" aria-labelledby="sharing-heading">
-    <h2 id="sharing-heading" class="heading text-xl text-ink">Calendar &amp; backup</h2>
+    <h2 id="sharing-heading" class="heading text-xl text-ink">Backup</h2>
     <div class="mt-4 space-y-4 text-sm">
-      <div class="flex gap-2 max-w-xl">
-        <input class="form-field !mt-0 font-mono text-xs" readonly id="ics-link" value="{{ public_url }}/calendar.ics" aria-label="Calendar feed link">
-        <button type="button" class="btn-secondary text-xs shrink-0" data-copy="ics-link">Copy</button>
-      </div>
-      <p class="text-muted">Subscribe to this feed in any calendar app. It lists tentative and locked sessions.</p>
       <div class="flex flex-wrap gap-3 items-center">
         <a class="btn-secondary" href="{{ base }}/export.json">Download backup (JSON)</a>
         <form method="post" action="{{ base }}/delete">

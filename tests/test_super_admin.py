@@ -44,7 +44,7 @@ def test_super_admin_list_and_delete_campaign(client):
         follow_redirects=False,
     )
     assert d.status_code == 303
-    assert client.get(f"/c/{created.public_id}").status_code == 404
+    assert client.get(f"/c/{created.public_id}/calendar.ics").status_code == 404
 
 
 def test_super_admin_delete_requires_session(client):
@@ -52,7 +52,7 @@ def test_super_admin_delete_requires_session(client):
 
     r = client.post(f"/internal/super-admin/campaigns/{created.public_id}/delete", follow_redirects=False)
     assert r.status_code == 303
-    assert client.get(f"/c/{created.public_id}").status_code == 200
+    assert client.get(f"/c/{created.public_id}/calendar.ics").status_code == 200
 
 
 def test_super_admin_new_campaigns_override(client, monkeypatch):
@@ -147,9 +147,9 @@ def test_super_admin_cleanup_spam_deletes_candidates_only(client):
     d = client.post("/internal/super-admin/cleanup-spam", follow_redirects=False)
     assert d.status_code == 303
 
-    assert client.get(f"/c/{spam.public_id}").status_code == 404
-    assert client.get(f"/c/{short_empty.public_id}").status_code == 200
-    assert client.get(f"/c/{slotted.public_id}").status_code == 200
+    assert client.get(f"/c/{spam.public_id}/calendar.ics").status_code == 404
+    assert client.get(f"/c/{short_empty.public_id}/calendar.ics").status_code == 200
+    assert client.get(f"/c/{slotted.public_id}/calendar.ics").status_code == 200
 
     r = client.get("/internal/super-admin")
     assert "Likely spam" not in r.text
@@ -166,4 +166,4 @@ def test_super_admin_cleanup_spam_requires_session(client):
     )
     r = client.post("/internal/super-admin/cleanup-spam", follow_redirects=False)
     assert r.status_code == 303
-    assert client.get(f"/c/{spam.public_id}").status_code == 200
+    assert client.get(f"/c/{spam.public_id}/calendar.ics").status_code == 200

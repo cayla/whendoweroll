@@ -5,19 +5,14 @@
 
 {% block content %}
 <div class="space-y-8">
-  {# Greeting on the left, "On the calendar" floated to the right on wide screens. #}
-  <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
-    <header>
-      <h1 class="heading text-3xl text-brand-fg">Hi, {{ player.name }}</h1>
-      <p class="mt-2 text-muted max-w-2xl">
-        Block out the times that never work for you. Anything you leave open counts as free.
-        Start with the broad strokes, then tap single days to fine-tune.
-      </p>
-      {{ tz_notice(campaign) }}
-    </header>
-
-    {% include "fragments/player_upcoming.html" %}
-  </div>
+  <header>
+    <h1 class="heading text-3xl text-brand-fg">Hi, {{ player.name }}</h1>
+    <p class="mt-2 text-muted max-w-2xl">
+      Block out the times that never work for you. Anything you leave open counts as free.
+      Start with the broad strokes, then tap single days to fine-tune.
+    </p>
+    {{ tz_notice(campaign) }}
+  </header>
 
   {% include "fragments/player_planner.html" %}
 </div>

@@ -1346,32 +1346,10 @@ html.dark {
   }
 }
 
-/* Public page */
-.public-status {
-  background-color: var(--color-btn-primary-hover);
-  background-image: url("/static/img/dice-background.svg");
-  background-size: clamp(140px, 22vmin, 280px);
-  color: #ffffff;
-}
-
-.public-party {
-  filter: invert(1);
-  opacity: 0.9;
-  animation: public-party-in 600ms ease-out both;
-}
-
-@keyframes public-party-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .cal-slot,
   .cell-dialog[open],
-  .dm-guide[open] .dm-guide-body,
-  .public-party {
+  .dm-guide[open] .dm-guide-body {
     transition: none;
     animation: none;
   }

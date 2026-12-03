@@ -45,10 +45,10 @@ It works the way most groups already organize: everyone says when they
 
 Also:
 
-- **Public page** at `/c/{public_id}`: "Next session: up in the air /
-  tentatively … / locked in @ …".
 - **Calendar feed** at `/c/{public_id}/calendar.ics`: every upcoming
-  session, tentative ones marked `STATUS:TENTATIVE`.
+  session, tentative ones marked `STATUS:TENTATIVE`. The DM and player pages
+  both offer it as "Add it to your calendar" (a `webcal://` link plus Copy
+  link for Google Calendar).
 - **JSON backup**: download from the DM page, restore from the home page
   into a brand-new campaign with fresh links. The original campaign is left
   alone.
@@ -124,7 +124,7 @@ Shared component styling and theme tokens live in [`static/css/app.css`](static/
 | [app/services/campaign_io.py](app/services/campaign_io.py) | Create, export, import, delete. |
 | [app/services/ical.py](app/services/ical.py) | Minimal RFC 5545 calendar builder. |
 | [app/services/spam_campaigns.py](app/services/spam_campaigns.py) | Spam heuristic for the operator page. |
-| [app/routes/](app/routes) | Home, DM, player, public, and operator routes. |
+| [app/routes/](app/routes) | Home, DM, player, calendar feed, and operator routes. |
 | [templates/](templates) | Jinja templates + htmx partials. |
 | [static/css/app.css](static/css/app.css) | Theme tokens and component classes, including the calendar grid. |
 | [static/js/page-helpers.js](static/js/page-helpers.js) | Timezone detection, copy buttons, DM slot dialog. |

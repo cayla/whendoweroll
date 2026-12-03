@@ -11,6 +11,7 @@ from sqlmodel import Session, select
 from app.db import commit_with_retry, get_session
 from app.deps import require_player, touch
 from app.models import AwayRange, BlockRule, Campaign, Player
+from app.routes.calendar import feed_url
 from app.services.availability import (
     AwayError,
     RuleSpec,
@@ -37,7 +38,7 @@ def _base(public_id: str, token: str) -> str:
 
 
 def _upcoming(session, campaign, today, avail, slots, viewer_tz) -> list[dict[str, Any]]:
-    """The player's "On the calendar" list, flagging sessions they've blocked."""
+    """The player's "Next up" list, flagging sessions they've blocked."""
     slot_by_id = {sl.id: sl for sl in slots}
     return [
         {
@@ -72,6 +73,7 @@ def _planner_context(
         "campaign": campaign,
         "player": player,
         "base": _base(campaign.public_id, player.token),
+        "ics_url": feed_url(request, campaign),
         "page": page,
         "weeks": player_grid(GridContext(start, today, slots, campaign.timezone, viewer_tz), avail, sessions),
         "slots": slots,
@@ -101,9 +103,7 @@ def _after_change(
     commit_with_retry(session, mutate)
     session.refresh(player)
     if request.headers.get("HX-Request"):
-        ctx = _planner_context(request, session, campaign, player, start_raw)
-        ctx["refresh_upcoming"] = True  # the "On the calendar" warnings may have changed too
-        return _render_planner(request, ctx)
+        return _render_planner(request, _planner_context(request, session, campaign, player, start_raw))
     suffix = f"?start={start_raw}" if start_raw else ""
     return RedirectResponse(_base(campaign.public_id, player.token) + suffix, status_code=303)
 
