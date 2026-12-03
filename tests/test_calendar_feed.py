@@ -114,3 +114,12 @@ def test_viewer_timezone_override(client):
     )
     assert r.headers["location"] == "/"
     assert client.post("/viewer-timezone", data={"timezone": "Nope"}).status_code == 400
+
+
+def test_player_on_the_calendar_has_placeholder_when_empty(client):
+    c = create_campaign_via_form(client)
+    page = client.get(c.player(0)).text
+    assert "On the calendar" in page
+    assert "Nothing yet. The DM hasn't penciled anything in." in page
+    _add_session(client, c, 3, "tentative")
+    assert "Nothing yet." not in client.get(c.player(0)).text
