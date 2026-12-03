@@ -8,7 +8,6 @@
   <header class="dm-header">
     <h1 class="heading text-3xl md:text-4xl text-brand-fg pr-12">{{ campaign.name }}</h1>
     <p class="mt-2 text-sm text-muted">
-      {{ campaign.timezone | pretty_tz }} &middot;
       {{ responded_count }} of {{ players | length }} player{{ '' if players | length == 1 else 's' }} responded
     </p>
     {{ tz_notice(campaign) }}
