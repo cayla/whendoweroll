@@ -15,7 +15,7 @@ from app import super_admin_auth
 from app.db import init_db
 from app.middleware.static_cache import StaticCacheControlMiddleware
 from app.paths import STATIC_DIR
-from app.routes import admin, index, player, public, super_admin
+from app.routes import admin, calendar, index, player, super_admin
 from app.templates_setup import templates
 
 
@@ -80,7 +80,7 @@ if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 app.include_router(index.router)
-app.include_router(public.router)
+app.include_router(calendar.router)
 app.include_router(admin.router)
 app.include_router(player.router)
 app.include_router(super_admin.router)

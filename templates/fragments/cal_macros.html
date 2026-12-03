@@ -70,3 +70,17 @@
   <span class="cal-slot-label">{{ c.slot.label }}</span>{{ session_mark(c) }}
 </button>
 {%- endmacro %}
+
+{# Friendly "subscribe" block for the campaign's .ics feed. The raw URL stays out of sight; Copy link still grabs it. #}
+{% macro add_to_calendar(ics_url, id="add-to-calendar", heading_tag="h2", heading_class="heading text-lg text-ink") -%}
+<section id="{{ id }}" aria-labelledby="{{ id }}-heading">
+  <{{ heading_tag }} id="{{ id }}-heading" class="{{ heading_class }}">Add it to your calendar</{{ heading_tag }}>
+  <p class="mt-1 text-sm text-muted">Subscribe once in any calendar app; new sessions show up on their own, tentative ones marked as such.</p>
+  <input class="sr-only" readonly tabindex="-1" aria-hidden="true" id="{{ id }}-link" value="{{ ics_url }}">
+  <div class="mt-3 flex flex-wrap gap-2">
+    <a class="btn text-xs" href="{{ ics_url | replace('https://', 'webcal://') | replace('http://', 'webcal://') }}">Open in my calendar app</a>
+    <button type="button" class="btn-secondary text-xs" data-copy="{{ id }}-link">Copy link</button>
+  </div>
+  <p class="mt-2 text-xs text-muted">Using Google Calendar? Copy the link, then in Google Calendar choose <strong class="font-medium">Other calendars &rarr; From URL</strong>.</p>
+</section>
+{%- endmacro %}

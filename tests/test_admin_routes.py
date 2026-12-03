@@ -46,7 +46,7 @@ def test_guide_is_collapsed_but_available_later(client):
     # Every step links to a section that exists on the page.
     import re
 
-    anchors = re.findall(r'<li><a href="#(\w+)">', r)
+    anchors = re.findall(r'<li><a href="#([\w-]+)">', r)
     for anchor in anchors:
         assert f'id="{anchor}"' in r
     # ...and each of those sections ends with a way back up.
@@ -168,7 +168,7 @@ def test_blocked_session_is_flagged_for_dm_and_player(client):
 def test_delete_campaign(client):
     c = create_campaign_via_form(client)
     assert client.post(c.admin + "/delete", follow_redirects=False).status_code == 303
-    assert client.get(f"/c/{c.public_id}").status_code == 404
+    assert client.get(f"/c/{c.public_id}/calendar.ics").status_code == 404
     assert client.get(c.player(0)).status_code == 404
 
 

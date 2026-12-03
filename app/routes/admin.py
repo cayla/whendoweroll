@@ -12,6 +12,7 @@ from sqlmodel import Session
 from app.db import commit_with_retry, get_session
 from app.deps import ordered_players, require_admin, touch
 from app.models import Campaign, DaySlot, GameSession, SessionStatus
+from app.routes.calendar import feed_url
 from app.services.availability import load_availability
 from app.services.campaign_io import (
     CampaignError,
@@ -123,6 +124,7 @@ def admin_page(
         "campaign": campaign,
         "base": _base(campaign),
         "base_url": base_url,
+        "ics_url": feed_url(request, campaign),
         "page": page,
         "weeks": dm_grid(GridContext(grid_from, today, slots, campaign.timezone, viewer_tz), players, avail, sessions),
         "slots": slots,

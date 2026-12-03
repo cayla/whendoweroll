@@ -1,4 +1,4 @@
-"""Public status page and calendar feed."""
+"""Calendar feed and the "Add it to your calendar" links."""
 
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
@@ -16,36 +16,44 @@ def _add_session(client, c, days, status, start="19:00"):
     return day
 
 
-def test_public_status_states(client):
+def test_public_page_is_gone(client):
     c = create_campaign_via_form(client)
-    assert "Up in the air" in client.get(f"/c/{c.public_id}").text
-    _add_session(client, c, 5, "tentative")
-    assert "Tentatively" in client.get(f"/c/{c.public_id}").text
-    _add_session(client, c, 2, "locked")
-    r = client.get(f"/c/{c.public_id}")
-    assert "Locked in &middot;" in r.text
-    assert "After that" in r.text
+    assert client.get(f"/c/{c.public_id}").status_code == 404
+
+
+def test_add_to_calendar_on_dm_and_player_pages(client):
+    c = create_campaign_via_form(client)
+    feed = f"/c/{c.public_id}/calendar.ics"
+    for url in (c.admin, c.player(0)):
+        page = client.get(url).text
+        assert "Add it to your calendar" in page
+        assert f'href="webcal://testserver{feed}"' in page
+        assert f'value="http://testserver{feed}"' in page
+    dm = client.get(c.admin).text
+    assert "Public page" not in dm
+    assert 'id="ics-link"' not in dm  # no raw feed URL left in the settings area
 
 
 def test_header_picker_auto_vs_manual(client):
     """The server sends only the current choice; the browser fills in the full zone list."""
     c = create_campaign_via_form(client)
+    player_url = c.player(0)
     client.cookies.set("whendoweroll_viewer_tz", "Europe/Berlin")
-    page = client.get(f"/c/{c.public_id}").text
+    page = client.get(player_url).text
     assert 'data-auto-option data-keep selected>Auto &middot; Berlin' in page
     picker = page[page.index('id="viewer-tz-select"') : page.index("</select>", page.index('id="viewer-tz-select"'))]
     assert picker.count("<option") == 1
     client.cookies.set("whendoweroll_viewer_tz_mode", "manual")
-    page = client.get(f"/c/{c.public_id}").text
+    page = client.get(player_url).text
     assert 'data-auto-option data-keep >Auto</option>' in page
     assert '<option value="Europe/Berlin" selected>Berlin</option>' in page
 
 
-def test_public_shows_viewer_local_time(client):
+def test_player_sees_viewer_local_time(client):
     c = create_campaign_via_form(client)
     _add_session(client, c, 3, "locked", start="19:00")
     client.cookies.set("whendoweroll_viewer_tz", "America/Los_Angeles")
-    assert "(4 PM your time)" in client.get(f"/c/{c.public_id}").text
+    assert "(4 PM your time)" in client.get(c.player(0)).text
 
 
 def test_ics_feed(client):
@@ -89,8 +97,6 @@ def test_ics_keeps_recent_past_sessions(client, engine):
     body = client.get(f"/c/{c.public_id}/calendar.ics").text
     assert "DESCRIPTION:recent" in body
     assert "ancient" not in body
-    # The public page still only shows what's coming up.
-    assert "Up in the air" in client.get(f"/c/{c.public_id}").text
 
 
 def test_viewer_timezone_override(client):

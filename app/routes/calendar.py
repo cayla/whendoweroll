@@ -1,44 +1,26 @@
-"""Public campaign page and the calendar feed."""
+"""The campaign's calendar feed."""
 
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import Response
 from sqlmodel import Session
 
 from app.db import get_session
 from app.deps import get_campaign_or_404
-from app.models import SessionStatus
+from app.models import Campaign, SessionStatus
 from app.services.ical import IcsEvent, build_ics, placeholder_event
-from app.services.sessions import describe_session, session_end, session_start, upcoming_sessions
+from app.services.sessions import session_end, session_start, upcoming_sessions
 from app.services.timeutil import today_in
-from app.templates_setup import templates
-from app.viewing import viewer_timezone
 
 router = APIRouter()
 
 FEED_HISTORY = timedelta(days=90)
 
 
-@router.get("/c/{public_id}", response_class=HTMLResponse)
-def public_home(public_id: str, request: Request, session: Session = Depends(get_session)) -> HTMLResponse:
-    campaign = get_campaign_or_404(session, public_id)
-    viewer_tz = viewer_timezone(request)
-    upcoming = [
-        {"session": gs, "when": describe_session(gs, campaign.timezone, viewer_tz)}
-        for gs in upcoming_sessions(session, campaign, today_in(campaign.timezone), limit=4)
-    ]
-    return templates.TemplateResponse(
-        request,
-        "public.html",
-        {
-            "campaign": campaign,
-            "next": upcoming[0] if upcoming else None,
-            "later": upcoming[1:],
-            "ics_url": f"{str(request.base_url).rstrip('/')}/c/{campaign.public_id}/calendar.ics",
-            "viewer_tz": viewer_tz,
-        },
-    )
+def feed_url(request: Request, campaign: Campaign) -> str:
+    """Absolute URL of the campaign's feed, for the "Add it to your calendar" block."""
+    return f"{str(request.base_url).rstrip('/')}/c/{campaign.public_id}/calendar.ics"
 
 
 @router.get("/c/{public_id}/calendar.ics")

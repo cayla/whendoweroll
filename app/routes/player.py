@@ -11,6 +11,7 @@ from sqlmodel import Session, select
 from app.db import commit_with_retry, get_session
 from app.deps import require_player, touch
 from app.models import AwayRange, BlockRule, Campaign, Player
+from app.routes.calendar import feed_url
 from app.services.availability import (
     AwayError,
     RuleSpec,
@@ -72,6 +73,7 @@ def _planner_context(
         "campaign": campaign,
         "player": player,
         "base": _base(campaign.public_id, player.token),
+        "ics_url": feed_url(request, campaign),
         "page": page,
         "weeks": player_grid(GridContext(start, today, slots, campaign.timezone, viewer_tz), avail, sessions),
         "slots": slots,

@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% from "fragments/cal_macros.html" import tz_notice %}
+{% from "fragments/cal_macros.html" import tz_notice, add_to_calendar %}
 {% block title %}{{ player.name }} &middot; {{ campaign.name }}{% endblock %}
 {% block header_center %}{{ campaign.name }}{% endblock %}
 
 {% block content %}
 <div class="space-y-8">
-  {# Greeting on the left, "On the calendar" floated to the right on wide screens. #}
+  {# Greeting on the left, "On the calendar" and the feed link floated to the right on wide screens. #}
   <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
     <header>
       <h1 class="heading text-3xl text-brand-fg">Hi, {{ player.name }}</h1>
@@ -16,7 +16,10 @@
       {{ tz_notice(campaign) }}
     </header>
 
-    {% include "fragments/player_upcoming.html" %}
+    <div class="space-y-8">
+      {% include "fragments/player_upcoming.html" %}
+      {{ add_to_calendar(ics_url) }}
+    </div>
   </div>
 
   {% include "fragments/player_planner.html" %}
