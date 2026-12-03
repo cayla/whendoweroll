@@ -1,6 +1,6 @@
-{# "On the calendar" for the player. Always rendered (with a placeholder when empty) so the column doesn't shift and htmx can refresh it out-of-band. #}
+{# "Next up" for the player. Always rendered (with a placeholder when empty) so the column doesn't shift and htmx can refresh it out-of-band. #}
 <section id="on-calendar" aria-labelledby="upcoming-heading"{% if oob %} hx-swap-oob="true"{% endif %}>
-  <h2 id="upcoming-heading" class="heading text-lg text-ink">On the calendar</h2>
+  <h2 id="upcoming-heading" class="heading text-lg text-ink">Next up</h2>
   {% if upcoming %}
   <ul class="mt-3 space-y-2">
     {% for u in upcoming %}

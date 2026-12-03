@@ -38,7 +38,7 @@ def _base(public_id: str, token: str) -> str:
 
 
 def _upcoming(session, campaign, today, avail, slots, viewer_tz) -> list[dict[str, Any]]:
-    """The player's "On the calendar" list, flagging sessions they've blocked."""
+    """The player's "Next up" list, flagging sessions they've blocked."""
     slot_by_id = {sl.id: sl for sl in slots}
     return [
         {

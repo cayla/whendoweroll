@@ -103,7 +103,7 @@ def test_htmx_tap_returns_only_that_slot(client):
     second = client.post(c.player(0) + "/cell", data={"cell": cell}, headers=HX)
     assert 'class="cal-slot s-free' in second.text
     assert 'hx-swap-oob="delete"' not in second.text  # banner is already gone
-    assert '<section id="on-calendar"' in second.text  # the "On the calendar" list refreshes too
+    assert '<section id="on-calendar"' in second.text  # the "Next up" list refreshes too
 
 
 def test_pages_are_gzipped(client):
