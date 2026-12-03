@@ -1,4 +1,4 @@
-{% from "fragments/cal_macros.html" import weekday_header, day_classes, session_classes, session_mark, paging_nav, slot_key, slot_title, skip_grid, player_slot_button %}
+{% from "fragments/cal_macros.html" import weekday_header, day_classes, session_classes, session_mark, paging_nav, slot_key, slot_title, skip_grid, player_slot_button, add_to_calendar %}
 <div id="planner" class="space-y-8">
   {% if not player.first_saved_at %}
   <div id="not-responded" class="notice notice-brand flex flex-wrap items-center justify-between gap-3">
@@ -10,8 +10,10 @@
   </div>
   {% endif %}
 
-  {# Side by side on wide screens so the calendar sits higher; stacked on phones. #}
-  <div class="grid gap-8 lg:grid-cols-2 lg:items-start">
+  {# Rules and time away stacked on the left, what's on the calendar on the right; one column on phones.
+     "On the calendar" lives inside #planner so every planner swap refreshes its warnings too. #}
+  <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+  <div class="space-y-8">
   <section aria-labelledby="rules-heading">
     <h2 id="rules-heading" class="heading text-lg text-ink">Never works for me</h2>
 
@@ -116,6 +118,12 @@
   </section>
   </div>
 
+  <div class="space-y-8">
+    {% include "fragments/player_upcoming.html" %}
+    {{ add_to_calendar(ics_url) }}
+  </div>
+  </div>
+
   <section aria-labelledby="grid-heading" class="space-y-3">
     <div>
       <h2 id="grid-heading" class="heading text-lg text-ink">Fine-tune</h2>
@@ -155,4 +163,3 @@
     <span id="after-player-grid" tabindex="-1"></span>
   </section>
 </div>
-{% if refresh_upcoming %}{% with oob=True %}{% include "fragments/player_upcoming.html" %}{% endwith %}{% endif %}

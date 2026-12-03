@@ -103,9 +103,7 @@ def _after_change(
     commit_with_retry(session, mutate)
     session.refresh(player)
     if request.headers.get("HX-Request"):
-        ctx = _planner_context(request, session, campaign, player, start_raw)
-        ctx["refresh_upcoming"] = True  # the "On the calendar" warnings may have changed too
-        return _render_planner(request, ctx)
+        return _render_planner(request, _planner_context(request, session, campaign, player, start_raw))
     suffix = f"?start={start_raw}" if start_raw else ""
     return RedirectResponse(_base(campaign.public_id, player.token) + suffix, status_code=303)
 
