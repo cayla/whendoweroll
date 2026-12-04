@@ -15,7 +15,7 @@ from app import super_admin_auth
 from app.db import init_db
 from app.middleware.static_cache import StaticCacheControlMiddleware
 from app.paths import STATIC_DIR
-from app.routes import admin, calendar, index, player, super_admin
+from app.routes import admin, calendar, health, index, player, super_admin
 from app.templates_setup import templates
 
 
@@ -79,6 +79,7 @@ async def validation_error_page(request: Request, _exc: RequestValidationError) 
 if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
+app.include_router(health.router)
 app.include_router(index.router)
 app.include_router(calendar.router)
 app.include_router(admin.router)
