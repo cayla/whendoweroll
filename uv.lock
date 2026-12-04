@@ -2,6 +2,9 @@ version = 1
 revision = 5
 requires-python = ">=3.14"
 
+[manifest]
+constraints = [{ name = "opentelemetry-api", specifier = "<1.46" }]
+
 [[package]]
 name = "annotated-doc"
 version = "0.0.7"
