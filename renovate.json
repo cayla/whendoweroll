@@ -10,7 +10,8 @@
     "enabled": true,
     "schedule": [
       "at any time"
-    ]
+    ],
+    "automerge": true
   },
   "packageRules": [
     {
@@ -29,6 +30,17 @@
         "astral-sh/ruff-pre-commit",
         "python"
       ]
+    },
+    {
+      "description": "Automerge non-major updates once CI passes",
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "pin",
+        "digest"
+      ],
+      "minimumReleaseAge": "3 days",
+      "automerge": true
     }
   ]
 }
