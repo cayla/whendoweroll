@@ -12,6 +12,13 @@ primary_region = "iad"
   auto_start_machines = true
   min_machines_running = 1
 
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    path = "/healthz"
+    timeout = "5s"
+
 # SQLite persistence — create once before first deploy:
 #   fly volumes create whendoweroll_data --region iad --size 1
 # Use the same region as `primary_region`.
