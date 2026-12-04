@@ -98,3 +98,6 @@ extend-immutable-calls = [
 ]
 [tool.uv]
 package = false
+# opentelemetry-api 1.46.0 made get_logger() keyword-only, which breaks FastAPI's
+# built-in telemetry (fastapi 0.165.1). Drop this once FastAPI ships a fix.
+constraint-dependencies = ["opentelemetry-api<1.46"]
